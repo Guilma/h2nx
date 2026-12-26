@@ -3,8 +3,8 @@
  *
  * The first time it finds a disc image it asks how to play it: straight from
  * the image, or unpacked to the card. After that a start goes to the game
- * with no menu; L held while h2nx starts opens it again. What is missing or
- * wrong is said here in words, in French on a French Switch.
+ * with no menu. What is missing or wrong is said here in words, in French on
+ * a French Switch.
  *
  * Runs before anything else takes the screen, on the main thread; no thread
  * of ours is up yet, so going back to the Homebrew Menu is safe.
@@ -93,24 +93,17 @@ static void show(const UiPage *p)
     framebufferEnd(&s_fb);
 }
 
-/* L held as h2nx starts? The console takes a moment to hand a new program its
- * controllers, and until then no button is down: a single look can miss L, as
- * it did on a real Switch. So look for half a second from when a controller is there (at
- * most a second and a half without one). It also leaves s_pad knowing what is
- * held already: the A that started h2nx must not choose the menu's first item. */
-static int l_held(void)
+/* The console takes a moment to hand a new program its controllers. Wait for
+ * them, a second and a half at most, so that s_pad knows what is held already:
+ * the A that started h2nx must not choose the menu's first item. */
+static void pad_ready(void)
 {
     int looks, seen = 0;
     for (looks = 0; looks < 90 && seen < 30; looks++) {
         padUpdate(&s_pad);
-        if (padGetButtons(&s_pad) & HidNpadButton_L)
-            break;
         seen += padIsConnected(&s_pad);
         svcSleepThread(16666667);
     }
-    fprintf(stderr, "[START] controller: %d looks, there for %d%s\n", looks, seen,
-            looks < 90 && seen < 30 ? ", L held" : "");
-    return looks < 90 && seen < 30;
 }
 
 /* A finger just down on an item: the item, else -1. */
@@ -338,35 +331,24 @@ static int install(const char *image, const char *game, const char *dir, StartCo
 
 static const int k_mhz[] = { 0, 1224, 1785 };
 
-/* image: NULL if there is none. whole: the game is installed. 1: play. */
-static int menu(const char *dir, const char *game, const char *image, int whole, StartConf *c)
+/* 1: play. */
+static int menu(const char *dir, const char *game, const char *image, StartConf *c)
 {
     char where[400], cpu[64];
     int speed = c->cpu_mhz == 1785 ? 2 : c->cpu_mhz == 1224 ? 1 : 0, focus = 0, turn, n, got;
-    int i_play = -1, i_install = -1;
     screen_open();
+    pad_ready();
     for (;;) {
         UiPage p = { .title = "Halo 2", .progress = -1, .focus = focus };
         n = 0;
-        if (image) {
-            snprintf(where, sizeof where, T("Disc image: %s", "Image du disque : %s"), base_name(image));
-            p.text = where;
-            i_play = n;
-            p.item[n++] = (UiItem){ T("Play from the disc image", "Jouer depuis l'image"),
-                                    T("Right away, nothing to copy. Keep the image on the card.",
-                                      "Tout de suite, sans rien copier. L'image reste sur la carte."), NULL };
-        }
-        if (whole) {
-            i_install = n;
-            p.item[n++] = (UiItem){ T("Play the installed game", "Jouer au jeu installé"),
-                                    T("The files unpacked to the card earlier.",
-                                      "Les fichiers déjà extraits sur la carte."), NULL };
-        } else if (image) {
-            i_install = n;
-            p.item[n++] = (UiItem){ T("Install to the card", "Installer sur la carte"),
-                                    T("About 4.5 GB, once. The image can be deleted after.",
-                                      "Environ 4,5 Go, une fois. L'image peut être supprimée ensuite."), NULL };
-        }
+        snprintf(where, sizeof where, T("Disc image: %s", "Image du disque : %s"), base_name(image));
+        p.text = where;
+        p.item[n++] = (UiItem){ T("Play from the disc image", "Jouer depuis l'image"),
+                                T("Right away, nothing to copy. Keep the image on the card.",
+                                  "Tout de suite, sans rien copier. L'image reste sur la carte."), NULL };
+        p.item[n++] = (UiItem){ T("Install to the card", "Installer sur la carte"),
+                                T("About 4.5 GB, once. The image can be deleted after.",
+                                  "Environ 4,5 Go, une fois. L'image peut être supprimée ensuite."), NULL };
         snprintf(cpu, sizeof cpu, "%s", speed == 2 ? T("Highest, 1785 MHz", "Maximale, 1785 MHz")
                                        : speed == 1 ? T("Faster, 1224 MHz", "Rapide, 1224 MHz")
                                                     : T("Normal, 1020 MHz", "Normale, 1020 MHz"));
@@ -374,8 +356,7 @@ static int menu(const char *dir, const char *game, const char *image, int whole,
                               T("Can smooth big fights. More heat, less battery.",
                                 "Peut fluidifier les combats. Plus de chaleur, moins de batterie."), cpu };
         p.items = n + 1;
-        p.footer = T("+  Quit      Hold L while h2nx starts to open this menu again",
-                     "+  Quitter      Maintenez L au lancement de h2nx pour revoir ce menu");
+        p.footer = T("+  Quit", "+  Quitter");
         got = choose(&p, &turn);
         focus = p.focus;
         if (got < 0) {
@@ -390,7 +371,7 @@ static int menu(const char *dir, const char *game, const char *image, int whole,
         }
         break;
     }
-    if (image && (c->image_size != install_image_size(image) || strcmp(c->image, image))) {
+    if (c->image_size != install_image_size(image) || strcmp(c->image, image)) {
         InstallJob job = { .sha256 = sha256 };
         UiPage p = { .title = T("Checking the disc image", "Vérification de l'image"), .progress = -1 };
         InstallResult r;
@@ -400,12 +381,12 @@ static int menu(const char *dir, const char *game, const char *image, int whole,
         snprintf(c->image, sizeof c->image, "%s", image);
         c->image_size = install_image_size(image);
     }
-    if (got == i_play) {
+    if (got == 0) {
         c->mode = MODE_DISC;
         start_conf_save(c, dir);
         return play_disc(image);
     }
-    if (got == i_install && !whole && !install(image, game, dir, c))
+    if (!install(image, game, dir, c))
         return 0;
     c->mode = MODE_FOLDER;
     start_conf_save(c, dir);
@@ -420,12 +401,12 @@ int h2nx_start_menu(const char *dir, const char *nro_dir)
     const char *own = getenv("H2NX_GAME_DIR");
     StartConf c;
     StartState s;
-    int held, play;
+    int play;
 
     language();
     padConfigureInput(1, HidNpadStyleSet_NpadStandard);
     padInitializeDefault(&s_pad);
-    held = l_held();
+    padUpdate(&s_pad);
     if (at != AppletType_Application && at != AppletType_SystemApplication)
         return trouble(T("Open h2nx another way", "Ouvrez h2nx autrement"),
                        T("Opened from the Album, it has too little memory for the game.\n\nHold R while you open any "
@@ -449,8 +430,8 @@ int h2nx_start_menu(const char *dir, const char *nro_dir)
                          "switch/h2nx, puis relancez h2nx. Son nom n'a pas d'importance.\n\nUne carte FAT32 refuse les "
                          "fichiers de plus de 4 Go : l'image doit y être découpée (.iso.00, .iso.01), ou la carte "
                          "formatée en exFAT."));
-    else if (held || s == START_NEW)
-        play = menu(dir, game, *image ? image : NULL, s == START_FOLDER, &c);
+    else if (s == START_NEW)
+        play = menu(dir, game, image, &c);
     else if (s == START_DISC)
         play = play_disc(image);
     else if (s == START_RESUME)

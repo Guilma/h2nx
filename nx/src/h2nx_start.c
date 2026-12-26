@@ -51,7 +51,7 @@ int start_conf_save(const StartConf *c, const char *dir)
     snprintf(path, sizeof path, "%s/" CONF, dir);
     if (!(f = fopen(path, "w")))
         return 0;
-    fprintf(f, "# Written by h2nx's start menu: hold L while h2nx starts to open it.\n"
+    fprintf(f, "# Written by h2nx on its first start. cpu_mhz: 0 (as usual), 1224 or 1785.\n"
                "mode=%s\nimage=%s\nimage_size=%llu\ncpu_mhz=%d\n",
             modes[c->mode], c->image, (unsigned long long)c->image_size, c->cpu_mhz);
     bad = ferror(f);

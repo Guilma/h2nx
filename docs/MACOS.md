@@ -29,7 +29,7 @@ Hold **R** while you start a game, then open **h2nx** in the Homebrew Menu. The 
 - **Install to the card**: unpacks the game (about 4.5 GB), then offers to delete the image.
 - **Processor speed**: 1020 MHz as usual, 1224 or 1785. Faster can smooth big fights, with more heat and less battery.
 
-The first start then prepares the graphics, once: keep the Switch plugged in. Later starts go straight to the game. Hold **L** while h2nx starts to open the menu again.
+The first start then prepares the graphics, once: keep the Switch plugged in. Later starts go straight to the game. The menu doesn't come back: to change the processor's speed later, edit `cpu_mhz` in `switch/h2nx/h2nx start.txt` (0, 1224 or 1785).
 
 ## Why the Mac is needed once
 
@@ -39,5 +39,5 @@ haloce-nx is a decompilation: its code is public, and its `.nro` holds nothing f
 
 - **The sound effects couldn't be read:** the game works, without reverb or radio voices. Attach `build/host/build.log` and `build/host/run.*/log.txt` to a report.
 - **The build stops:** **Open the full log** shows `build/mac.log`. If memory runs out: `--terminal --jobs 2`.
-- **A problem on the Switch:** the details are in `switch/h2nx/h2nx.log`. If the game misbehaves from the image, try **Install to the card** (hold L at the start).
+- **A problem on the Switch:** the details are in `switch/h2nx/h2nx.log`. If the game misbehaves from the image, delete `h2nx start.txt` in the same folder, start h2nx again and choose **Install to the card**.
 - **With Docker or Podman** (on a real Mac): `./build.sh --container --on-switch --disc … --update …` prepares the graphics too, to copy beside `h2nx.nro`.

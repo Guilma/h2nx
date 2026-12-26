@@ -37,7 +37,7 @@ int main(int argc, char **argv)
                           NULL };
     p.item[2] = (UiItem){ "Vitesse du processeur", "Peut fluidifier les combats. Plus de chaleur, moins de "
                           "batterie.", "Normale, 1020 MHz" };
-    p.footer = "+  Quitter      Maintenez L au lancement de h2nx pour revoir ce menu";
+    p.footer = "+  Quitter";
     shot(argv[2], "menu", &p);
     p.focus = 2;
     p.item[2].value = "Maximale, 1785 MHz";
