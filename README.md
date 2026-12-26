@@ -23,18 +23,18 @@ The changes are on the branch **[play-from-disc-image-and-macos](https://github.
 - **Clear messages** when the game can't start: opened from the Album, no disc image, an image that wasn't copied whole, a full card.
 
 **On the computer**
-- **Build on a Mac**, macOS 13 or newer, without Docker. A page in the browser installs the tools, builds `h2nx.nro`, cuts the image and copies to the SD card or over Wi-Fi. The page is in French for now.
+- **Build on a Mac**, macOS 13 or newer, without Docker. A page in the browser installs the tools, builds `h2nx.nro`, cuts the image and copies to the SD card or over Wi-Fi.
 - **`build.sh --on-switch`** makes only `h2nx.nro`. Add `--with-disc` to prepare the image too.
 - **Fixed:** version 1.1.0 skipped part of the graphics' preparation during the build, without saying so.
 - **Safer:** the graphics driver's download is checked, and refused if it isn't the expected file.
 
 **To try it on a Mac**
 1. In Terminal: `git clone -b play-from-disc-image-and-macos https://github.com/Guilma/h2nx`
-2. Type `bash ` (with the space), drag `h2nx pour Mac.command` onto the window, and press Enter.
-3. In the page that opens, choose your disc image and click **Fabriquer** (Build). The first time takes from 30 minutes to over an hour.
-4. Put `h2nx.nro` and your disc image in `switch/h2nx` on the SD card. For a FAT32 card, click **Découper l'ISO** (Split the ISO) and copy the parts instead.
+2. Type `bash ` (with the space), drag `h2nx for Mac.command` onto the window, and press Enter.
+3. In the page that opens, choose your disc image and click **Build**. The first time takes from 30 minutes to over an hour.
+4. Put `h2nx.nro` and your disc image in `switch/h2nx` on the SD card. For a FAT32 card, click **Split the ISO** and copy the parts instead.
 
-More: [the Mac guide, in French](https://github.com/Guilma/h2nx/blob/play-from-disc-image-and-macos/docs/MACOS.md), [building](https://github.com/Guilma/h2nx/blob/play-from-disc-image-and-macos/docs/BUILDING.md), [playing](https://github.com/Guilma/h2nx/blob/play-from-disc-image-and-macos/docs/PLAYING.md).
+More: [the Mac guide](https://github.com/Guilma/h2nx/blob/play-from-disc-image-and-macos/docs/MACOS.md), [building](https://github.com/Guilma/h2nx/blob/play-from-disc-image-and-macos/docs/BUILDING.md), [playing](https://github.com/Guilma/h2nx/blob/play-from-disc-image-and-macos/docs/PLAYING.md).
 
 **Tested** on a modded Switch, built on a Mac, past the level The Arbiter. A full build on Windows hasn't been tested with these changes.
 
