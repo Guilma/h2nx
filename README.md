@@ -8,6 +8,38 @@
 
 **No Halo 2 files are included.** You make the port yourself on your computer, from your own copy of the game. On Windows, a setup program does all of it: pick your disc image and your Switch, and press Install.
 
+## What this fork adds
+
+This is a fork of [dukeflywalker/h2nx](https://github.com/dukeflywalker/h2nx), based on its version 1.1.0. All the credit for the port goes there.
+
+The changes are on the branch **[play-from-disc-image-and-macos](https://github.com/Guilma/h2nx/tree/play-from-disc-image-and-macos)**, not on this one, so that they can be proposed to the original project. [See every change](https://github.com/dukeflywalker/h2nx/compare/main...Guilma:h2nx:play-from-disc-image-and-macos). The Windows setup on the original project's releases page doesn't have them.
+
+**On the Switch**
+- **Play straight from your disc image.** The SD card needs two files: `h2nx.nro` and your `.iso`. Nothing to unpack first.
+- **Or install from the console.** The Switch unpacks the game to the card (about 4.5 GB, once), and can then delete the image.
+- **FAT32 cards.** The image can be cut into parts, which h2nx reads as one disc.
+- **A start menu**, in English and French. Hold **L** while h2nx starts to open it again.
+- **Processor speed:** 1020 MHz as usual, 1224 or 1785. Faster can smooth big fights, with more heat and less battery.
+- **Clear messages** when the game can't start: opened from the Album, no disc image, an image that wasn't copied whole, a full card.
+
+**On the computer**
+- **Build on a Mac**, macOS 13 or newer, without Docker. A page in the browser installs the tools, builds `h2nx.nro`, cuts the image and copies to the SD card or over Wi-Fi. The page is in French for now.
+- **`build.sh --on-switch`** makes only `h2nx.nro`. Add `--with-disc` to prepare the image too.
+- **Fixed:** version 1.1.0 skipped part of the graphics' preparation during the build, without saying so.
+- **Safer:** the graphics driver's download is checked, and refused if it isn't the expected file.
+
+**To try it on a Mac**
+1. In Terminal: `git clone -b play-from-disc-image-and-macos https://github.com/Guilma/h2nx`
+2. Type `bash ` (with the space), drag `h2nx pour Mac.command` onto the window, and press Enter.
+3. In the page that opens, choose your disc image and click **Fabriquer** (Build). The first time takes from 30 minutes to over an hour.
+4. Put `h2nx.nro` and your disc image in `switch/h2nx` on the SD card. For a FAT32 card, click **Découper l'ISO** (Split the ISO) and copy the parts instead.
+
+More: [the Mac guide, in French](https://github.com/Guilma/h2nx/blob/play-from-disc-image-and-macos/docs/MACOS.md), [building](https://github.com/Guilma/h2nx/blob/play-from-disc-image-and-macos/docs/BUILDING.md), [playing](https://github.com/Guilma/h2nx/blob/play-from-disc-image-and-macos/docs/PLAYING.md).
+
+**Tested** on a modded Switch, built on a Mac, past the level The Arbiter. A full build on Windows hasn't been tested with these changes.
+
+These changes were made with the help of AI (Claude). They include no game files. `h2nx.nro` holds code from your own copy of the game: don't share it.
+
 ## What works
 
 - **The campaign.** Armory, Cairo Station, Outskirts, Metropolis and part of The Arbiter have been played on a real Switch.
