@@ -18,8 +18,6 @@ The changes are on the branch **[play-from-disc-image-and-macos](https://github.
 - **Play straight from your disc image.** The SD card needs two files: `h2nx.nro` and your `.iso`. Nothing to unpack first.
 - **Or install from the console.** The Switch unpacks the game to the card (about 4.5 GB, once), and can then delete the image.
 - **FAT32 cards.** The image can be cut into parts, which h2nx reads as one disc.
-- **A start menu**, in English and French. Hold **L** while h2nx starts to open it again.
-- **Processor speed:** 1020 MHz as usual, 1224 or 1785. Faster can smooth big fights, with more heat and less battery.
 - **Clear messages** when the game can't start: opened from the Album, no disc image, an image that wasn't copied whole, a full card.
 
 **On the computer**
