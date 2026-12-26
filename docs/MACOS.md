@@ -1,43 +1,43 @@
-# h2nx sur un Mac
+# h2nx on a Mac
 
-Le Mac fabrique **un seul fichier, `h2nx.nro`**, à partir de votre propre disque de Halo 2. Sur la carte SD, il ne vous reste qu'à mettre ce fichier et votre `.iso`. Ni Docker ni machine virtuelle. Mac Apple silicon ou Intel, macOS 13 ou plus récent, y compris un macOS qui tourne lui-même dans une machine virtuelle.
+The Mac builds **one file, `h2nx.nro`**, from your own Halo 2 disc. The SD card then needs only that file and your `.iso`. No Docker and no virtual machine. Works on Apple silicon or Intel, with macOS 13 or newer, including a macOS that itself runs in a virtual machine.
 
-## Il vous faut
+## What you need
 
-- **Votre disque Halo 2** (Xbox, USA/Europe), copié en image `.iso` ou `.xiso`.
-- **Une Switch avec custom firmware**, qui ouvre le menu Homebrew.
-- **20 Go libres** sur le Mac, et la place de l'image sur la carte SD.
+- **Your Halo 2 disc** (Xbox, USA/Europe), copied to a `.iso` or `.xiso` image.
+- **A Switch with custom firmware** that can open the Homebrew Menu.
+- **20 GB free** on the Mac, and room for the image on the SD card.
 
-## 1. Fabriquer h2nx.nro
+## 1. Build h2nx.nro
 
-Ouvrez le Terminal, tapez `bash ` (avec l'espace), glissez-y **h2nx pour Mac.command**, puis Entrée. Une page s'ouvre dans votre navigateur : choisissez l'image, cliquez sur **Fabriquer**. Comptez de 30 minutes à plus d'une heure la première fois ; les outils (Homebrew, devkitPro) s'installent tout seuls, et macOS demande votre mot de passe pour eux. Arrêté, le travail reprend d'où il en était.
+Open Terminal, type `bash ` (with the space), drag **h2nx for Mac.command** onto the window, and press Enter. A page opens in your browser: choose the image and click **Build**. The first time takes from 30 minutes to over an hour. The tools (Homebrew, devkitPro) install by themselves, and macOS asks for your password for them. If you stop it, it carries on from where it was.
 
-La page est servie par votre Mac à lui seul. Pour s'en passer : `bash "h2nx pour Mac.command" --terminal --help`.
+Your Mac serves the page to itself alone. To do without it: `bash "h2nx for Mac.command" --terminal --help`.
 
-## 2. Mettre les deux fichiers sur la Switch
+## 2. Put both files on the Switch
 
-Dans le dossier `switch/h2nx` de la carte SD : `h2nx.nro` et votre `.iso`, quel que soit son nom. La page copie `h2nx.nro` pour vous, sur la carte ou par Wi-Fi.
+They go in the SD card's `switch/h2nx` folder: `h2nx.nro` and your `.iso`, whatever its name. The page copies `h2nx.nro` for you, to the card or over Wi-Fi.
 
-- **Carte en FAT32 ?** Elle refuse les fichiers de plus de 4 Go. Cliquez sur « Découper l'ISO » : la page en fait des morceaux (`halo2.xiso.00`, `.01`), que h2nx lit comme un seul disque, et les copie avec le reste. Retirez alors l'ancien `.iso` de la carte.
-- **À la main dans le Finder**, ne remplacez jamais le dossier `switch` entier : vos autres homebrews seraient effacés. Si la Switch ne voit pas h2nx ensuite : Hekate, *Tools*, *Arch bit • RCM • Touch*, *Fix Archive Bit*.
+- **Is the card FAT32?** It refuses files over 4 GB. Click **Split the ISO**: the page makes parts of it (`halo2.xiso.00`, `.01`), which h2nx reads as one disc, and copies them with the rest. Then remove the old `.iso` from the card.
+- **By hand in Finder**, never replace the whole `switch` folder: your other homebrew would be deleted. If the Switch then doesn't see h2nx: Hekate, *Tools*, *Arch bit • RCM • Touch*, *Fix Archive Bit*.
 
-## 3. Jouer
+## 3. Play
 
-Maintenez **R** en lançant un jeu, puis ouvrez **h2nx** dans le menu Homebrew. La première fois, un menu propose :
+Hold **R** while you start a game, then open **h2nx** in the Homebrew Menu. The first time, a menu offers:
 
-- **Jouer depuis l'image** : tout de suite. h2nx lit le jeu dans l'`.iso`, sans rien extraire.
-- **Installer sur la carte** : extrait le jeu (environ 4,5 Go), puis propose de supprimer l'image.
-- **Vitesse du processeur** : 1020 MHz comme d'habitude, 1224 ou 1785. Plus vite peut fluidifier les combats, avec plus de chaleur et moins de batterie.
+- **Play from the disc image**: right away. h2nx reads the game in the `.iso`, and unpacks nothing.
+- **Install to the card**: unpacks the game (about 4.5 GB), then offers to delete the image.
+- **Processor speed**: 1020 MHz as usual, 1224 or 1785. Faster can smooth big fights, with more heat and less battery.
 
-Le premier démarrage prépare ensuite les graphismes, une seule fois : laissez la Switch branchée. Les suivants vont droit au jeu. **L** maintenu au lancement rouvre le menu.
+The first start then prepares the graphics, once: keep the Switch plugged in. Later starts go straight to the game. Hold **L** while h2nx starts to open the menu again.
 
-## Pourquoi le Mac reste nécessaire une fois
+## Why the Mac is needed once
 
-haloce-nx est une décompilation : son code est public, et son `.nro` ne contient rien du jeu. h2nx est une recompilation : son `.nro` **est** le code de votre disque, traduit puis compilé. Il ne peut donc pas être fourni tout fait, et la Switch n'a pas de quoi le compiler.
+haloce-nx is a decompilation: its code is public, and its `.nro` holds nothing from the game. h2nx is a recompilation: its `.nro` **is** the code on your disc, translated and then compiled. So it can't be handed out ready-made, and the Switch can't compile it by itself.
 
-## En cas de problème
+## If something goes wrong
 
-- **Effets sonores non lus :** le jeu marche, sans réverbération ni voix radio. Joignez `build/host/build.log` et `build/host/run.*/log.txt` à un rapport.
-- **La fabrication s'arrête :** « Ouvrir le journal complet » montre `build/mac.log`. Si la mémoire manque : `--terminal --jobs 2`.
-- **Un problème sur la Switch :** le détail est dans `switch/h2nx/h2nx.log`. Si le jeu se comporte mal depuis l'image, essayez **Installer sur la carte** (L au lancement).
-- **Avec Docker ou Podman** (Mac physique) : `./build.sh --container --on-switch --disc … --update …` prépare aussi les graphismes, à copier à côté de `h2nx.nro`.
+- **The sound effects couldn't be read:** the game works, without reverb or radio voices. Attach `build/host/build.log` and `build/host/run.*/log.txt` to a report.
+- **The build stops:** **Open the full log** shows `build/mac.log`. If memory runs out: `--terminal --jobs 2`.
+- **A problem on the Switch:** the details are in `switch/h2nx/h2nx.log`. If the game misbehaves from the image, try **Install to the card** (hold L at the start).
+- **With Docker or Podman** (on a real Mac): `./build.sh --container --on-switch --disc … --update …` prepares the graphics too, to copy beside `h2nx.nro`.

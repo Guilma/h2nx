@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""h2nx sur un Mac : l'interface.
+"""h2nx on a Mac: the page.
 
-Une page dans le navigateur, servie par ce programme à cet ordinateur seul
-(127.0.0.1, avec une clé nouvelle à chaque lancement). Elle lance
-scripts/mac-build.sh, qui fait le travail, et montre où il en est par les
-lignes @@ qu'il écrit. Rien n'est envoyé sur Internet par la page.
+A page in the browser, served by this program to this computer alone
+(127.0.0.1, with a new key each time it starts). It runs
+scripts/mac-build.sh, which does the work, and shows how far it is from the
+@@ lines it writes. The page sends nothing to the Internet.
 
-Bibliothèque standard de Python seulement (3.9 ou plus récent, celui d'Apple).
+Python's standard library only (3.9 or newer, Apple's own).
 """
 import argparse
 import hmac
@@ -27,35 +27,16 @@ from urllib.parse import parse_qs, urlparse
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 OUT = ROOT / "out" / "switch" / "h2nx"
-LAST = ROOT / "build" / "derniere-image.txt"
+LAST = ROOT / "build" / "last-disc.txt"
 LOG = ROOT / "build" / "mac.log"
 SCRIPT = ROOT / "scripts" / "mac-build.sh"
 VOLUMES = Path(os.environ.get("H2NX_VOLUMES", "/Volumes"))
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b[()][A-Z0-9]")
-STEPS = [("tools", "Outils"), ("update", "Mise à jour 1.5 du jeu"), ("disc", "Lecture de votre disque"),
-         ("lift", "Traduction du code"), ("effects", "Effets sonores"), ("switch", "Compilation pour la Switch"),
-         ("image", "Image pour la carte SD")]
+STEPS = [("tools", "Tools"), ("update", "The game's 1.5 update"), ("disc", "Reading your disc"),
+         ("lift", "Translating the code"), ("effects", "Sound effects"), ("switch", "Building for the Switch"),
+         ("image", "Image for the SD card")]
 ADDRESS = re.compile(r"^[A-Za-z0-9.-]{1,100}(:\d{1,5})?$")
 XBOX = b"MICROSOFT*XBOX*MEDIA"
-
-
-# build.sh parle anglais, comme sur les autres ordinateurs
-FRENCH = [(re.compile(a), b) for a, b in (
-    (r"^Compiled (\d+) of (\d+) files$", r"\1 fichiers compilés sur \2"),
-    (r"^Copied ([\d.]+) of ([\d.]+) GB$", r"\1 Go copiés sur \2"),
-    (r"^Copied (\d+) of (\d+) MB$", r"\1 Mo copiés sur \2"),
-    (r"^Getting ready to compile$", "Préparation de la compilation"),
-    (r"^Building the game for this PC, to read its sound effects$",
-     "Le jeu est compilé pour ce Mac, pour y lire ses effets"),
-    (r"^Reading the game's code$", "Lecture du code du jeu"), (r"^Translating it to C$", "Traduction en C"),
-    (r"^Tidying the translation$", "Mise au propre de la traduction"))]
-
-
-def french(text):
-    for pattern, into in FRENCH:
-        if pattern.match(text):
-            return pattern.sub(into, text)
-    return text
 
 
 def is_xbox_image(path):
@@ -79,7 +60,7 @@ def osascript(*lines, args=()):
 
 
 class Worker:
-    """scripts/mac-build.sh en cours, et ce qu'il a dit."""
+    """scripts/mac-build.sh at work, and what it said."""
 
     def __init__(self):
         self.lock = threading.Lock()
@@ -109,13 +90,13 @@ class Worker:
                 elif word == "percent" and rest.isdigit():
                     self.percent = min(100, int(rest))
                 elif word == "detail":
-                    self.detail = french(rest)
+                    self.detail = rest
                 elif word == "error":
                     self.error = rest[:1].upper() + rest[1:]
                 return
             if "sound effects (reverb" in text:
-                self.notes.append("Les effets sonores n'ont pas pu être lus sur ce Mac : le jeu marche, sans la "
-                                  "réverbération ni les voix radio.")
+                self.notes.append("The sound effects couldn't be read on this Mac: the game works, without reverb "
+                                  "or radio voices.")
             self.log.append(text)
             del self.log[:-400]
 
@@ -124,9 +105,9 @@ class Worker:
             if self.pid:
                 return False
             self.reset(phase, steps)
-            env = dict(os.environ, H2NX_GUI="1", TERM="dumb", LANG=os.environ.get("LANG", "fr_FR.UTF-8"),
+            env = dict(os.environ, H2NX_GUI="1", TERM="dumb", LANG=os.environ.get("LANG", "en_US.UTF-8"),
                        SUDO_ASKPASS=str(HERE / "askpass.sh"), HOMEBREW_NO_ENV_HINTS="1", HOMEBREW_NO_COLOR="1")
-            # un terminal à lui : sudo y retient le mot de passe quelques minutes, au lieu de le redemander
+            # a terminal of its own: sudo remembers the password there for a few minutes, instead of asking again
             self.pid, fd = pty.fork()
             if self.pid == 0:
                 os.chdir(ROOT)
@@ -142,7 +123,7 @@ class Worker:
             while True:
                 try:
                     data = os.read(fd, 65536)
-                except OSError:             # Linux : la fin d'un terminal est une erreur
+                except OSError:             # Linux: the end of a terminal is an error
                     data = b""
                 if not data:
                     break
@@ -160,7 +141,7 @@ class Worker:
                 self.phase = "stopped"
             elif status:
                 self.phase = "failed"
-                self.error = self.error or "Le programme s'est arrêté sans dire pourquoi : voyez le journal."
+                self.error = self.error or "The program stopped without saying why: see the log."
             else:
                 self.phase = {"copy": "copied", "split": "cut"}.get(self.phase, "done")
 
@@ -168,7 +149,7 @@ class Worker:
         with self.lock:
             if self.pid:
                 self.phase = "stopping"
-                os.killpg(self.pid, signal.SIGTERM)     # pty.fork en a fait le chef de son groupe
+                os.killpg(self.pid, signal.SIGTERM)     # pty.fork made it the leader of its group
 
     def state(self):
         with self.lock:
@@ -191,11 +172,11 @@ class App:
         if not self.disc and LAST.is_file():
             last = LAST.read_text().strip()
             self.disc = last if os.path.isfile(last) else ""
-        if (OUT / "h2nx.nro").is_file():        # déjà fabriqué : la page de la copie d'abord
+        if (OUT / "h2nx.nro").is_file():        # built already: the copy's page first
             self.worker.reset("done", [])
 
     def cards(self):
-        """Les cartes SD qui ont déjà servi dans une Switch."""
+        """The SD cards that have been used in a Switch."""
         try:
             return [str(v) for v in sorted(VOLUMES.iterdir())
                     if any((v / d).is_dir() for d in ("Nintendo", "atmosphere", "switch")) and os.access(v, os.W_OK)]
@@ -203,7 +184,7 @@ class App:
             return []
 
     def leftovers(self):
-        """Une image entière restée sur une carte à côté de la version découpée : h2nx pourrait la prendre."""
+        """A whole image left on a card beside the one in parts: h2nx could take it."""
         out = []
         for card in self.cards():
             folder = Path(card) / "switch" / "h2nx"
@@ -225,35 +206,35 @@ class App:
         return s
 
     def do(self, what, form):
-        """Une action de la page : None, ou ce qui ne va pas."""
+        """Something the page asks for: None, or what is wrong."""
         busy = self.worker.pid is not None
         if what == "pick" and not busy:
-            path = osascript("activate", 'POSIX path of (choose file with prompt "Votre image disque de Halo 2 '
+            path = osascript("activate", 'POSIX path of (choose file with prompt "Your Halo 2 disc image '
                              '(Xbox, USA/Europe)")')
             if path and not is_xbox_image(path):
-                return "« %s » n'est pas une image de disque Xbox." % os.path.basename(path)
+                return "\"%s\" isn't an Xbox disc image." % os.path.basename(path)
             self.disc = path or self.disc
         elif what == "build" and not busy:
             if not os.path.isfile(self.disc):
-                return "Choisissez d'abord votre image de Halo 2."
+                return "Choose your Halo 2 image first."
             args, steps = ["--disc", self.disc], list(STEPS)
             if form.get("image"):
-                args.append("--avec-image")
+                args.append("--with-disc")
             else:
                 steps.pop()
             if not form.get("effects"):
-                args.append("--sans-effets")
+                args.append("--no-effects")
                 steps = [s for s in steps if s[0] != "effects"]
             self.worker.start("build", args, steps)
         elif what == "split" and not busy:
             if not os.path.isfile(self.disc):
-                return "Choisissez d'abord votre image de Halo 2."
-            self.worker.start("split", ["--decouper", "--disc", self.disc], [])
+                return "Choose your Halo 2 image first."
+            self.worker.start("split", ["--split", "--disc", self.disc], [])
         elif what == "copy" and not busy:
             to = form.get("to", "").strip()
             if to not in self.cards() and not ADDRESS.match(to):
-                return "Donnez l'adresse que la Switch affiche, comme 192.168.0.12:5000."
-            self.worker.start("copy", ["--copier", "--to", to], [])
+                return "Give the address the Switch shows, like 192.168.0.12:5000."
+            self.worker.start("copy", ["--copy", "--to", to], [])
         elif what == "stop":
             self.worker.stop()
         elif what == "back" and not busy:
@@ -285,7 +266,7 @@ def handler(app, port):
             self.wfile.write(data)
 
         def allowed(self, key):
-            """D'une autre page web, ni l'hôte ni la clé ne sont les bons."""
+            """From another web page, neither the host nor the key is right."""
             return self.headers.get("Host") in hosts and hmac.compare_digest(key or "", app.key)
 
         def do_GET(self):
@@ -299,7 +280,7 @@ def handler(app, port):
             elif url.path == "/favicon.ico":
                 self.answer(200, b"", "image/x-icon")
             else:
-                self.answer(404, {"error": "non"})
+                self.answer(404, {"error": "no"})
 
         def do_POST(self):
             try:
@@ -307,14 +288,14 @@ def handler(app, port):
             except ValueError:
                 n = -1
             if not self.allowed(self.headers.get("X-Key")) or not 0 <= n <= 10000:
-                self.answer(404, {"error": "non"})
+                self.answer(404, {"error": "no"})
                 return
             try:
                 form = json.loads(self.rfile.read(n) or b"{}")
             except ValueError:
                 form = None
             if not isinstance(form, dict):
-                self.answer(400, {"error": "non"})
+                self.answer(400, {"error": "no"})
                 return
             error = app.do(self.path.lstrip("/"), form)
             self.answer(200, dict(app.state(), problem=error))
@@ -326,10 +307,10 @@ def handler(app, port):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="h2nx sur un Mac : l'interface")
-    ap.add_argument("--disc", default="", help="l'image du disque")
+    ap = argparse.ArgumentParser(description="h2nx on a Mac: the page")
+    ap.add_argument("--disc", default="", help="the disc image")
     ap.add_argument("--port", type=int, default=0)
-    ap.add_argument("--no-open", action="store_true", help="donner l'adresse sans ouvrir le navigateur")
+    ap.add_argument("--no-open", action="store_true", help="give the address without opening the browser")
     a = ap.parse_args()
     app = App(a.disc)
     server = http.server.ThreadingHTTPServer(("127.0.0.1", a.port), http.server.BaseHTTPRequestHandler)
@@ -337,12 +318,12 @@ def main():
     server.RequestHandlerClass = handler(app, port)
     server.daemon_threads = True
     url = "http://127.0.0.1:%d/?k=%s" % (port, app.key)
-    print("h2nx est ouvert dans votre navigateur. Sinon, ouvrez cette adresse :\n\n  %s\n\n"
-          "Laissez cette fenêtre ouverte pendant le travail." % url, flush=True)
+    print("h2nx is open in your browser. If it isn't, open this address:\n\n  %s\n\n"
+          "Keep this window open while it works." % url, flush=True)
     if not a.no_open:
         subprocess.run(["open", url])
 
-    def idle():         # la page fermée depuis une heure, et rien en cours
+    def idle():         # the page closed for an hour, and nothing at work
         while True:
             time.sleep(60)
             if app.worker.pid is None and time.time() - app.seen > 3600:

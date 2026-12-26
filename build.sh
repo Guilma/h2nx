@@ -2,7 +2,7 @@
 # Build h2nx for your Switch from your own Halo 2 disc. Linux, or Windows
 # with WSL2. docs/BUILDING.md says what to install first: Podman or Docker
 # is enough, the build then runs in devkitPro's own container. On a Mac,
-# start "h2nx pour Mac.command" instead: it installs what is needed and runs this.
+# start "h2nx for Mac.command" instead: it installs what is needed and runs this.
 #
 #   ./build.sh --disc "Halo 2.iso" --update Halo2-Recomp-v1.2.0-Windows-x64.zip
 #

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# "h2nx pour Mac.command" and build.sh as a Mac runs them, on any computer:
+# "h2nx for Mac.command" and build.sh as a Mac runs them, on any computer:
 # macOS's own commands are stand-ins, GNU's that a Mac lacks are hidden, and
 # the long steps (translation, compilers, downloads) are pretended. No game
 # files. (fake removes the link first: writing through it would replace the
@@ -40,7 +40,7 @@ fake caffeinate <<<'exit 0'
 fake sync <<<'exit 0'
 fake open <<<"echo \"\$@\" >> '$T/opened'"
 fake chflags <<<"echo \"\$@\" >> '$T/chflags'"
-fake osascript <<<"echo '$T/Mes jeux/Halo 2 (USA).iso'"
+fake osascript <<<"echo '$T/My games/Halo 2 (USA).iso'"
 fake shasum <<<'shift 2; exec python3 -c "import hashlib,sys; d=(open(sys.argv[1],\"rb\") if len(sys.argv)>1 else sys.stdin.buffer).read(); print(hashlib.sha256(d).hexdigest()+\"  -\")" "$@"'
 fake df <<<'echo head; echo "disk 1 1 99999999 1% /"'
 fake brew <<X
@@ -54,9 +54,9 @@ exec /bin/cp "$@"
 X
 
 # ---- a copy of the repository, its long steps pretended --------------------
-R="$T/h2nx dossier"
+R="$T/h2nx folder"
 mkdir -p "$R"
-(cd "$ROOT" && cp -R build.sh scripts installer "h2nx pour Mac.command" "$R/")
+(cd "$ROOT" && cp -R build.sh scripts installer "h2nx for Mac.command" "$R/")
 mkdir -p "$R/halo2-native-tu15/analysis" "$R/halo2-native-tu15/installer" "$R/halo2-native-tu15/game/maps"
 cp "$ROOT/halo2-native-tu15/installer/tu15_install.py" "$R/halo2-native-tu15/installer/"
 echo x > "$R/halo2-native-tu15/analysis/apply-gen-patches.py"
@@ -75,22 +75,22 @@ mkdir -p "$D/portlibs/switch/bin" "$D/portlibs/switch/lib/cmake/SDL2" "$D/devkit
 for f in portlibs/switch/bin/aarch64-none-elf-cmake devkitA64/bin/aarch64-none-elf-gcc; do
     printf '#!%s\nexit 0\n' "$SH" > "$D/$f"; chmod +x "$D/$f"
 done
-mkdir -p "$T/Mes jeux"
-python3 - "$ROOT" "$T/Mes jeux/Halo 2 (USA).iso" <<'P'
+mkdir -p "$T/My games"
+python3 - "$ROOT" "$T/My games/Halo 2 (USA).iso" <<'P'
 import sys
 sys.path.insert(0, sys.argv[1] + "/tests/setup")
 import test_sd_image as t
 t.make_disc(sys.argv[2], {"default.xbe": b"a" * 5000, "maps/mainmenu.map": b"b" * 100000}, 0xFD90000)
 P
-mac() { (cd / && env -i PATH="$B" HOME="$T" TMPDIR="$T/tmp" DEVKITPRO="$D" LANG=C.UTF-8 "$SH" "$R/h2nx pour Mac.command" --terminal "$@" < /dev/null); }
+mac() { (cd / && env -i PATH="$B" HOME="$T" TMPDIR="$T/tmp" DEVKITPRO="$D" LANG=C.UTF-8 "$SH" "$R/h2nx for Mac.command" --terminal "$@" < /dev/null); }
 O="$R/out/switch/h2nx"
 
 # ---- the runs --------------------------------------------------------------
-mac --verifier > "$T/log" 2>&1 || { cat "$T/log"; exit 1; }
-ok "--verifier names what is missing and installs nothing" 'grep -q "sdl2" "$T/log" && [ ! -e "$T/installed" ]'
+mac --check > "$T/log" 2>&1 || { cat "$T/log"; exit 1; }
+ok "--check names what is missing and installs nothing" 'grep -q "sdl2" "$T/log" && [ ! -e "$T/installed" ]'
 
-mac --avec-image > "$T/log" 2>&1 || { cat "$T/log"; exit 1; }
-ok "the disc is asked for, and remembered" 'grep -q "Halo 2 (USA).iso" "$R/build/derniere-image.txt"'
+mac --with-disc > "$T/log" 2>&1 || { cat "$T/log"; exit 1; }
+ok "the disc is asked for, and remembered" 'grep -q "Halo 2 (USA).iso" "$R/build/last-disc.txt"'
 ok "Homebrew's programs are installed" 'grep -q "cmake ninja python shaderc spirv-tools sdl2 openssl@3 xz pkgconf" "$T/installed"'
 ok "the steps ran, effects twice (the second as on the Switch)" \
     '[ "$(tr "\n" " " < "$T/steps")" = "lift game effects 0 effects 1 switch 3 " ]'
@@ -99,12 +99,12 @@ ok "the folder: the .nro and the disc image" \
     '[ "$(cd "$O" && find . -type f | sort | tr "\n" " ")" = "./h2nx.nro ./halo2.xiso.00 ./halo2.xiso.from " ]'
 ok "Finder opens on it" 'grep -q "out/switch" "$T/opened"'
 
-mac --avec-image > "$T/log" 2>&1 || { cat "$T/log"; exit 1; }
+mac --with-disc > "$T/log" 2>&1 || { cat "$T/log"; exit 1; }
 ok "again: no question, no install, image kept, translation kept" \
-    'grep -q "comme la dernière fois" "$T/log" && [ "$(wc -l < "$T/installed")" -eq 1 ] && grep -q "ready already" "$T/log" && [ "$(grep -c lift "$T/steps")" = 1 ]'
+    'grep -q "as last time" "$T/log" && [ "$(wc -l < "$T/installed")" -eq 1 ] && grep -q "ready already" "$T/log" && [ "$(grep -c lift "$T/steps")" = 1 ]'
 
 mkdir -p "$T/SD/switch/other"; echo keep > "$T/SD/switch/other/x.nro"
-mac --avec-image --to "$T/SD" > "$T/log" 2>&1 || { cat "$T/log"; exit 1; }
+mac --with-disc --to "$T/SD" > "$T/log" 2>&1 || { cat "$T/log"; exit 1; }
 ok "--to copies it all to the card" 'cmp -s "$O/halo2.xiso.00" "$T/SD/switch/h2nx/halo2.xiso.00" && [ -f "$T/SD/switch/h2nx/h2nx.nro" ]'
 ok "what is for the computer stays there" '[ ! -e "$T/SD/switch/h2nx/halo2.xiso.from" ]'
 ok "archive flags: only h2nx's folder" 'grep -q -- "-R arch $T/SD/switch/h2nx" "$T/chflags" && ! grep -qx -- "-R arch $T/SD/switch" "$T/chflags"'
@@ -113,15 +113,15 @@ ok "other homebrew untouched" '[ -f "$T/SD/switch/other/x.nro" ]'
 # the console unpacked the game and the player deleted the image: an update sends the .nro, not 4.5 GB again
 rm "$T/SD/switch/h2nx/halo2.xiso.00"; mkdir -p "$T/SD/switch/h2nx/game"; : > "$T/SD/switch/h2nx/game/.unpacked"; echo "an older one" > "$T/SD/switch/h2nx/h2nx.nro"
 mkdir -p "$T/SD/switch/h2nx/SaveData"; echo save > "$T/SD/switch/h2nx/SaveData/s"
-mac --avec-image --to "$T/SD" > "$T/log" 2>&1 || { cat "$T/log"; exit 1; }
+mac --with-disc --to "$T/SD" > "$T/log" 2>&1 || { cat "$T/log"; exit 1; }
 ok "an update: new .nro, no disc image, saves kept" \
     '[ "$(cat "$T/SD/switch/h2nx/h2nx.nro")" = nro ] && [ ! -e "$T/SD/switch/h2nx/halo2.xiso.00" ] && [ -f "$T/SD/switch/h2nx/SaveData/s" ]'
 
 mac > "$T/log" 2>&1 || { cat "$T/log"; exit 1; }
 ok "without options: h2nx.nro and nothing else" '[ "$(ls -A "$O")" = h2nx.nro ]'
 
-mac --decouper > "$T/log" 2>&1 || { cat "$T/log"; exit 1; }
-ok "--decouper: the image in parts beside the .nro, nothing built" \
+mac --split > "$T/log" 2>&1 || { cat "$T/log"; exit 1; }
+ok "--split: the image in parts beside the .nro, nothing built" \
     '[ -f "$O/halo2.xiso.00" ] && [ -f "$O/h2nx.nro" ] && grep -q "halo2.xiso.00" "$T/log" && ! grep -q "Compil\|Building" "$T/log"'
 rm "$O"/halo2.xiso.*
 
@@ -131,7 +131,7 @@ import json, os, re, subprocess, sys, time, urllib.request
 r, b, t, d, sh = sys.argv[1:]
 os.makedirs(t + "/vol/SD/Nintendo")
 env = dict(PATH=b, HOME=t, TMPDIR=t + "/tmp", DEVKITPRO=d, LANG="C.UTF-8", H2NX_VOLUMES=t + "/vol")
-app = subprocess.Popen([sh, r + "/h2nx pour Mac.command", "--no-open"], stdout=subprocess.PIPE, text=True, env=env)
+app = subprocess.Popen([sh, r + "/h2nx for Mac.command", "--no-open"], stdout=subprocess.PIPE, text=True, env=env)
 url = next(m[0] for line in app.stdout for m in [re.search(r"http://\S+", line)] if m)
 base, key = url.split("/?k=")
 
@@ -159,7 +159,7 @@ assert s["phase"] == "cut" and s["parts"] == 1 and s["nro"], s
 call("/build", {"image": True, "effects": True})
 s = until("done", "failed")
 assert s["phase"] == "done" and [x["state"] for x in s["steps"]] == ["done"] * 7, s
-assert [f["name"] for f in s["out"]] == ["h2nx.nro", "halo2.xiso.00"] and "réverbération" in s["notes"][0], s
+assert [f["name"] for f in s["out"]] == ["h2nx.nro", "halo2.xiso.00"] and "reverb" in s["notes"][0], s
 card = t + "/vol/SD"
 assert call("/state")["cards"] == [card]
 call("/copy", {"to": card})
@@ -174,11 +174,11 @@ app.wait(10)
 P
 ok "the graphical program: choose, build, copy, quit" true
 
-mac --complet > "$T/log" 2>&1 || { cat "$T/log"; exit 1; }
-ok "--complet: the game's files, no image" '[ -f "$O/game/maps/mainmenu.map" ] && [ ! -e "$O/halo2.xiso.00" ]'
+mac --full > "$T/log" 2>&1 || { cat "$T/log"; exit 1; }
+ok "--full: the game's files, no image" '[ -f "$O/game/maps/mainmenu.map" ] && [ ! -e "$O/halo2.xiso.00" ]'
 
 echo nope > "$T/bad.iso"
 if mac --disc "$T/bad.iso" > "$T/log" 2>&1; then code=0; else code=1; fi
-ok "a file that is no disc is refused at once" '[ $code = 1 ] && grep -q "pas une image de disque Xbox" "$T/log"'
+ok "a file that is no disc is refused at once" '[ $code = 1 ] && grep -q "isn.t an Xbox disc image" "$T/log"'
 
 [ $fails = 0 ] && echo PASS || { echo FAILED; exit 1; }

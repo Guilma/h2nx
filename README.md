@@ -50,7 +50,7 @@ There's nothing to type and nothing else to install. [Step by step, with fixes f
 
 ### On a Mac
 
-Start **h2nx pour Mac.command**: a page in your browser installs the tools and builds a single file, `h2nx.nro`, without Docker. Put it on the SD card with your disc image: the game is read straight from the image. [Step by step, in French](docs/MACOS.md).
+Start **h2nx for Mac.command**: a page in your browser installs the tools and builds a single file, `h2nx.nro`, without Docker. Put it on the SD card with your disc image: the game is read straight from the image. [Step by step](docs/MACOS.md).
 
 ### On Linux, or if you'd rather type commands
 
