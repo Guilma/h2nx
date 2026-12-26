@@ -93,6 +93,26 @@ static void show(const UiPage *p)
     framebufferEnd(&s_fb);
 }
 
+/* L held as h2nx starts? The console takes a moment to hand a new program its
+ * controllers, and until then no button is down: a single look can miss L, as
+ * it did on a real Switch. So look for half a second from when a controller is there (at
+ * most a second and a half without one). It also leaves s_pad knowing what is
+ * held already: the A that started h2nx must not choose the menu's first item. */
+static int l_held(void)
+{
+    int looks, seen = 0;
+    for (looks = 0; looks < 90 && seen < 30; looks++) {
+        padUpdate(&s_pad);
+        if (padGetButtons(&s_pad) & HidNpadButton_L)
+            break;
+        seen += padIsConnected(&s_pad);
+        svcSleepThread(16666667);
+    }
+    fprintf(stderr, "[START] controller: %d looks, there for %d%s\n", looks, seen,
+            looks < 90 && seen < 30 ? ", L held" : "");
+    return looks < 90 && seen < 30;
+}
+
 /* A finger just down on an item: the item, else -1. */
 static int touched(void)
 {
@@ -405,8 +425,7 @@ int h2nx_start_menu(const char *dir, const char *nro_dir)
     language();
     padConfigureInput(1, HidNpadStyleSet_NpadStandard);
     padInitializeDefault(&s_pad);
-    padUpdate(&s_pad);
-    held = (padGetButtons(&s_pad) & HidNpadButton_L) != 0;
+    held = l_held();
     if (at != AppletType_Application && at != AppletType_SystemApplication)
         return trouble(T("Open h2nx another way", "Ouvrez h2nx autrement"),
                        T("Opened from the Album, it has too little memory for the game.\n\nHold R while you open any "
@@ -418,7 +437,7 @@ int h2nx_start_menu(const char *dir, const char *nro_dir)
     snprintf(game, sizeof game, "%s/game", dir);
     s = own && *own ? START_FOLDER
                     : start_state(&c, game, places, (int)(sizeof places / sizeof places[0]), image, sizeof image);
-    fprintf(stderr, "[START] state %d, image %s%s\n", (int)s, *image ? image : "none", held ? ", L held" : "");
+    fprintf(stderr, "[START] state %d, image %s\n", (int)s, *image ? image : "none");
     if (own && *own)
         play = 1;                       /* the game's files elsewhere (h2nx env.txt): as they are */
     else if (s == START_NOTHING)
