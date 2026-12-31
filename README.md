@@ -1,19 +1,22 @@
-# Halo 2 for the Nintendo Switch (h2nx)
+# Halo 2 for the Nintendo Switch
 
 Halo 2 (original Xbox) running natively on a modded Nintendo Switch, built from your own disc on **Windows, a Mac or Linux**
-with an installer that opens in your browser. The Switch then plays straight from your disc image.
+with an installer that opens in your browser.
 
-This is a fork of [dukeflywalker/h2nx](https://github.com/dukeflywalker/h2nx), based on its version 1.1.0. The port itself is
-that project's work: the game's own code is translated so that the Switch can run it directly. It is not an emulator. See
-[what this fork changes](#what-this-fork-changes) and [what is still wrong](#known-bugs).
-
-![The Scarab in Outskirts](docs/images/scarab.jpg)
+This is a fork of [dukeflywalker/h2nx](https://github.com/dukeflywalker/h2nx) 1.1.0, which did the port itself: the game's
+own code is translated to C, and frames are drawn by a native Vulkan renderer. It is not an emulator. This fork adds the
+installer, playing straight from the disc image, and building on a Mac: see [what it changes](#what-this-fork-changes) and
+[what is still wrong](#known-bugs).
 
 <p align="center"><img src="docs/images/installer-choose.jpg" width="560" alt="The installer's page: the disc image, two options and the Build button"></p>
 
 > [!NOTE]
-> You need your own copy of the game. This repository contains no game data and no game code, and the file you build contains
-> code from your copy: keep it to yourself, and please don't ask for a ready-made one.
+> You need your own copy of the game. This repository contains no game data and no game code, and the file you build
+> contains code from your copy: keep it to yourself.
+
+> [!IMPORTANT]
+> The campaign plays at 30 frames per second, with saves, in the levels tried so far (past The Arbiter). Split screen works.
+> There is no online play.
 
 **Also from this fork:** [Halo 3 for the Switch](https://github.com/Guilma/halo3-nx), with the same kind of installer.
 
@@ -21,10 +24,10 @@ that project's work: the game's own code is translated so that the Switch can ru
 
 | | |
 | --- | --- |
-| The game | An image (`.iso` or `.xiso`) of the Halo 2 disc for the original Xbox, USA/Europe version |
+| The game | An image (`.iso` or `.xiso`) of the Halo 2 disc for the original Xbox, USA/Europe version. The build checks its files and tells you if it is another one |
 | The console | A Switch that runs homebrew (custom firmware), with room on its SD card for the image |
-| The computer | 20 GB free and an Internet connection |
-| Time | 30 minutes to over an hour the first time. The next ones only redo what changed |
+| The computer | 20 GB free and an Internet connection. More memory makes the build faster |
+| Time | From 30 minutes to over an hour for the first build. The next ones only redo what changed |
 
 | System | Version |
 | --- | --- |
@@ -41,6 +44,8 @@ Click **Code**, then **Download ZIP** at the top of this page, and extract the w
 ```sh
 git clone https://github.com/Guilma/h2nx.git
 ```
+
+There is nothing else to fetch: the installer downloads the tools and the game's 1.5 update itself.
 
 ### 2. Start the installer
 
@@ -101,33 +106,52 @@ The page is in English. It is served by the program on your computer, to your co
    - **SD card in the computer**: click **Copy to** followed by the card's name.
    - **Wi-Fi**: on the Switch, open the FTP screen of Sphaira or ftpd. Type the address it shows (like `192.168.0.12:5000`) and
      click **Copy over Wi-Fi**.
-5. **Put your disc image on the card too**, in the same folder. The page copies it for you only if you split it:
-   - **exFAT card**: copy your `.iso` as it is, whatever its name.
-   - **FAT32 card**: click **Split the ISO**, then copy again.
 
-You end up with this on the card. Never replace the whole `switch` folder: your other homebrew would be deleted.
+   The next times, only what changed is copied.
+
+   <details><summary>The page when it is ready</summary><img src="docs/images/installer-copy.jpg" width="460" alt="The files that were built, splitting for FAT32, copying to the SD card or over Wi-Fi, and the next steps"></details>
+
+5. **Your disc image has to be on the card too**, in the same folder. An exFAT card takes your `.iso` as it is, whatever its
+   name: copy it there yourself. A FAT32 card refuses files over 4 GB: click **Split the ISO**, then copy from the page again,
+   and the parts go with the rest.
+
+### Copying by hand
+
+Copy the files of the folder `out/switch/h2nx` to `/switch/h2nx` on the card (make that folder if it is not there), and put
+your disc image with them:
+
+- **exFAT card**: the `.iso` as it is.
+- **FAT32 card**: it refuses files over 4 GB. Click **Split the ISO** on the page and copy all the parts together.
 
 ```
 /switch/h2nx/
     h2nx.nro
-    vk_pipeline.cache, vk_pipeline.cache.id     (from Windows and Linux: the graphics, already prepared)
-    Halo 2.iso                                  or halo2.xiso.00, halo2.xiso.01
+    vk_pipeline.cache       made on Windows and Linux only: the graphics, already prepared
+    vk_pipeline.cache.id
+    Halo 2.iso              or its parts: halo2.xiso.00, halo2.xiso.01
 ```
 
-For a new version, only `h2nx.nro` and the two graphics files change: the image and your saves stay where they are.
+For a new version, copy `h2nx.nro` and the two `vk_pipeline` files again. The image and your saves stay where they are. Never
+replace the whole `switch` folder: your other homebrew would be deleted.
 
 ### 4. On the Switch
 
-1. Hold **R** while you start an installed game: this opens the Homebrew Menu with all the console's memory. Then open **h2nx**.
-   From the Album, there is not enough memory.
+1. Hold **R** while you start an installed game: this opens the Homebrew Menu with all the console's memory. Then open
+   **h2nx**. From the album, there is not enough memory.
 2. The first time, it asks how to play:
-   - **Play from the disc image**: right away. Nothing is unpacked.
-   - **Install to the card**: unpacks the game (about 4.5 GB), and can then delete the image.
-   - **Processor speed**: 1020 MHz as usual, 1224 or 1785. Faster can smooth big fights, with more heat and less battery.
-3. If you built on a Mac, the console then prepares the graphics for 15 to 25 minutes, once: keep it plugged in. Builds from
-   Windows and Linux bring them ready-made.
 
-[Playing](docs/PLAYING.md) has the controls, the settings inside the game and fixes for common problems.
+   | Choice | What it does |
+   | --- | --- |
+   | Play from the disc image | Starts right away. Nothing is unpacked, and the image stays on the card |
+   | Install to the card | Unpacks the game (about 4.5 GB), and can then delete the image |
+   | Processor speed | 1020 MHz as usual, 1224 or 1785. Faster can smooth big fights, with more heat and less battery |
+
+3. After a build made on a Mac, the console then prepares its graphics for 15 to 25 minutes, once: keep it plugged in. Builds
+   from Windows and Linux bring them ready-made.
+4. In the game, **Settings**, then **h2nx Settings** changes the frame rate, the resolution, the buttons, the language and the
+   CRT looks.
+
+[Playing](docs/PLAYING.md) has the controls, every setting, and fixes for common problems.
 
 ### Without the page
 
@@ -139,92 +163,104 @@ bash "h2nx for Mac.command" --terminal --disc "Halo 2.iso" --to "/Volumes/SWITCH
 "h2nx for Windows.bat" --terminal --disc "Halo 2.iso" --to E:\
 ```
 
+Everything is made inside this folder: delete it to start afresh or to get the room back. On Windows the build is inside WSL, and
+`wsl --unregister h2nx-page` removes it.
+
 ## What this fork changes
 
-Compared with [dukeflywalker/h2nx](https://github.com/dukeflywalker/h2nx) version 1.1.0
-([all the changes](https://github.com/dukeflywalker/h2nx/compare/main...Guilma:h2nx:main)). "Played" means on a console.
+Compared with [dukeflywalker/h2nx](https://github.com/dukeflywalker/h2nx) 1.1.0
+([every change, line by line](https://github.com/dukeflywalker/h2nx/compare/main...Guilma:h2nx:main)).
 
-### On the Switch
+"Played" means that it was in a build played on a console. "Not seen yet" means that it was only checked on a computer.
 
-| | Original | This fork | Checked |
-| --- | --- | --- | --- |
-| The game's files | The whole game folder, unpacked on the computer (4.5 GB) | `h2nx.nro` and your `.iso`: the game is read straight from the image | Played |
-| Installing from the console | | The Switch unpacks the image to the card, and can then delete it | Tests on a computer |
-| FAT32 cards | | The image in parts, read as one disc | Played |
-| First start | | It asks once: play from the image or install, and the processor's speed | Played |
-| When it can't start | | A clear message: opened from the Album, no disc image, an image that wasn't copied whole, a full card | The message for an incomplete image was seen on a console, the others on a computer |
-
-### On the computer
+### Installation
 
 | | Original | This fork | Checked |
 | --- | --- | --- | --- |
-| Installer | A Windows program, and commands on Linux | One page in the browser for Windows, Mac and Linux | See [below](#what-was-tested) |
+| Building | A setup program on Windows, commands on Linux | One file to start on Windows, a Mac or Linux, then the same page | See [What was tested](#what-was-tested) |
 | Mac | Not supported | Builds with its own tools, without Docker or a virtual machine | Played |
-| `build.sh` | | `--on-switch` makes only `h2nx.nro`; `--with-disc` prepares the image too | Played |
-| Preparing the graphics | Version 1.1.0 skipped part of them, without saying so | Fixed | Played |
-| The graphics driver's download | Used as it comes | Checked, and refused if it isn't the expected file | Tests on a computer |
-| Stopping a build | | Stop also stops the compilers inside the container | Tests on a computer |
+| Files on the card | The whole game folder, unpacked on the computer | `h2nx.nro` and your `.iso` | Played |
+| FAT32 cards | | The image is split, and the game reads the parts as one disc | Played |
+| Stopping | | Stop also stops the compilers inside the container, and the next build carries on | Tests on a computer |
+| Graphics driver | Downloaded and used as it comes | Compared with the expected file, and refused if it is another one | Tests on a computer |
+| Commands | | `build.sh --on-switch` makes only `h2nx.nro`; `--with-disc` prepares the image too | Played |
 
-## What works
+### In the game
 
-From the original project, and kept here:
-
-- **The campaign** at 30 frames per second, and an experimental 60, in the levels tried so far.
-- **Up to 1080p docked and 720p handheld**, in real 16:9.
-- **Split-screen multiplayer** with a second controller.
-- **Settings inside the game**: frame rate, resolution, buttons, language, five CRT looks.
-- **Saves and checkpoints.**
+| Change | Effect | Checked |
+| --- | --- | --- |
+| The game is read straight from the disc image | Nothing to unpack before playing | Played |
+| The console can unpack the image itself, then delete it | The image does not have to stay on the card | Not seen yet |
+| A question on the first start: image or install, and the processor's speed | No file to edit | Played |
+| Clear messages when the game can't start: opened from the album, no image, an image that was not copied whole, a full card | You know what to do | The one about an incomplete image was seen on a console, the others not yet |
+| The build prepares all of the game's graphics again: 1.1.0 left part of them out without saying so | Less work for the console while playing | Played |
 
 ## Known bugs
 
 | Bug | State |
 | --- | --- |
-| **Online play and System Link** don't work | Not done in the original either |
-| **On a Mac, the graphics can't be prepared on the computer**: the first start on the Switch takes 15 to 25 minutes, once | The driver's PC copy only runs on Linux. Building on Linux or Windows avoids it |
-| **On a Mac, the sound effects may not be read**: the game then plays without reverb or radio voices, and the page says so | Open. Building on Linux or Windows avoids it |
-| **The first start's question** (image or install, processor's speed) is only asked once | To change the speed later, edit `cpu_mhz` in `switch/h2nx/h2nx start.txt` (0, 1224 or 1785). Delete that file to be asked again |
-| **The experimental 60 frames per second** dips in busy fights, docked and handheld | From the original |
+| **Online play and System Link** do not work | Not done, in the original either |
+| **Built on a Mac, the first start is long**: the console prepares its graphics for 15 to 25 minutes, once | The computer version of the graphics driver only runs on Linux. Building on Windows or Linux avoids it |
+| **Built on a Mac, reverb and radio voices can be missing**: the page says so when it happens | Open. Building on Windows or Linux avoids it |
+| **The first start's question** is only asked once | To change the speed later, edit `cpu_mhz` in `/switch/h2nx/h2nx start.txt` (0, 1224 or 1785). Delete that file to be asked again |
+| **60 frames per second** (experimental) dips in big fights | From the original |
 | **Some sounds** are slightly off | From the original |
-| **Later levels** of the campaign have not all been tried | Played past The Arbiter so far |
+| **Later levels** have not all been tried | Played past The Arbiter so far |
 
-To report a bug, open an [issue](https://github.com/Guilma/h2nx/issues) with `switch/h2nx/h2nx.log` from the card, or
-`build/page.log` for the installer. Never attach the `.iso`, the `.nro` or files of the game. Bugs that also happen with the
-original's own version belong [there](https://github.com/dukeflywalker/h2nx/issues).
+To report a bug, open an [issue](https://github.com/Guilma/h2nx/issues) and attach `/switch/h2nx/h2nx.log` from the card, or
+`build/page.log` from this folder for the installer. Say what your Switch is, handheld or docked, and which level. Never attach
+the `.iso`, the `.nro` or files of the game.
 
 ## What was tested
 
 | | |
 | --- | --- |
-| Playing | On one modded Switch, from the disc image, with builds made on a Mac, past the level The Arbiter |
-| Mac | Complete builds with the page as it was before Windows and Linux were added. This version ran against simulated macOS commands, with Apple's own bash 3.2 |
-| Linux | The launcher, the page, the container's command line, Stop and the copy, with the long steps pretended. **No complete build through this page yet**; the container itself is the original project's |
-| Windows | The launcher and the page with a real Windows Python under Wine, and all of the installer's steps with a stand-in for WSL. **No complete build on a real Windows PC yet** |
+| Playing | The campaign past The Arbiter, from the disc image, on one modded Switch, with builds made on a Mac |
+| Mac | Builds made on a Mac with an earlier version of this installer. This version ran against simulated macOS commands, with Apple's own bash 3.2 |
+| Linux | The launcher, the page, Stop and the copy, with the long steps simulated. The container that compiles is the original project's. **A complete build with this installer has not been done yet** |
+| Windows | The launcher and the page with real Windows programs under Wine, and every step with a stand-in for WSL. **A complete build on a real Windows PC has not been done yet** |
 
-If you try one of the last two, a word in the [issues](https://github.com/Guilma/h2nx/issues) helps, also when it works. The
-original project's own [setup for Windows](https://github.com/dukeflywalker/h2nx/releases/latest) is a proven way to play, without
+If you try one of the last two, tell us in the [issues](https://github.com/Guilma/h2nx/issues), also when it works. Meanwhile, the
+original project's [setup for Windows](https://github.com/dukeflywalker/h2nx/releases/latest) is a proven way to play, without
 this fork's changes.
 
-The tests need no game files: `bash tests/setup/test_page.sh Darwin`, the same with `Linux`, and
-`python3 tests/setup/test_page_windows.py`.
+Each launcher has its tests in [`tests/setup`](tests/setup) (`test_page.sh`, `test_page_windows.py`). They need no game files.
 
-## More
+## In this repository
 
-- [On a Mac](docs/MACOS.md), in more detail
-- [Building with commands](docs/BUILDING.md), and what the build does
-- [Playing](docs/PLAYING.md)
-
-## Stay safe
-
-Custom firmware is at your own risk. Keep a backup of your Switch's storage. Taking a modded Switch online can get it banned by Nintendo. This project comes with no warranty.
+| Folder | Contents |
+| --- | --- |
+| `installer/page/` | This fork's installer: the page and what runs behind it |
+| `installer/windows/` | The original project's setup program for Windows |
+| `scripts/` | The build, step by step |
+| `nx/` | The Switch side: start, disc image, settings, sound, Vulkan renderer |
+| `halo2-native-tu15/` | What is specific to Halo 2: fixes, smooth movement at 60, the 1.5 update's checks |
+| `xboxrecomp-toolkit/` | The translator, and the Xbox system that the game runs on |
+| `third_party/` | The CRT looks and the text renderer, with their licences |
+| `docs/` | [On a Mac](docs/MACOS.md), [building with commands](docs/BUILDING.md), [playing](docs/PLAYING.md) |
 
 ## Credits
 
-h2nx stands on other people's work, most of all [halo2-recomp](https://github.com/dalves408/halo2-recomp) by dalves408 and [xboxrecomp](https://github.com/sp00nznet/xboxrecomp) by sp00nznet. [Everyone is listed here](THIRD_PARTY.md).
+- **[dukeflywalker](https://github.com/dukeflywalker/h2nx)**: h2nx, the port this fork starts from.
+- **[dalves408](https://github.com/dalves408/halo2-recomp)**: halo2-recomp, the PC port h2nx is based on.
+- **[sp00nznet](https://github.com/sp00nznet/xboxrecomp)**: xboxrecomp, the translator and the Xbox system.
+- **[sBananz](https://github.com/sBananz/SSX3NX)** and **[DevCrashDay](https://github.com/DevCrashDay/OpenTrickyNX)**: SSX3NX and
+  OpenTrickyNX, the Vulkan renderer and the Switch work it comes from.
+- **[xemu](https://github.com/xemu-project/xemu)**: the Xbox's sound and graphics chips.
+- **[haloce-nx](https://github.com/nx-mod/haloce-nx)**: the idea of unpacking the disc image on the Switch.
+- **[devkitPro](https://devkitpro.org) and [switchbrew](https://github.com/switchbrew/libnx)**: devkitA64 and libnx.
+- Everyone else, with every licence: [THIRD_PARTY.md](THIRD_PARTY.md).
 
-A lot of the work was done with AI (Claude).
+A lot of the work, in the original and in this fork, was done with AI (Claude).
 
-## License and legal
+## Legal
 
-h2nx's code is under the [GNU GPL v3](LICENSE).
+Unofficial fan port with no affiliation to Microsoft, Bungie or Nintendo. "Halo" is a trademark of Microsoft. You provide your
+own legally obtained copy of the game. Running homebrew requires custom firmware, which violates Nintendo's terms and can get a
+console banned. There is no warranty: keep a backup of your console's storage.
 
-Halo 2 © Microsoft Corporation. h2nx is not endorsed by or affiliated with Microsoft, Bungie or Nintendo. The screenshots were created under Microsoft's ["Game Content Usage Rules"](https://www.xbox.com/en-US/developers/rules) using assets from Halo 2, and aren't covered by the GPL. They're from a PC test build that uses the same renderer.
+Halo 2's 1.5 update is not in this repository. As in the original, the build downloads it from
+[halo2-recomp](https://github.com/dalves408/halo2-recomp)'s releases and applies it to the files of your disc.
+
+Source code is under the GPL-3.0 license (see [LICENSE](LICENSE)). Parts from other projects keep their own licences, listed in
+[THIRD_PARTY.md](THIRD_PARTY.md).
