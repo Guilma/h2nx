@@ -155,8 +155,12 @@ if [ -z "${H2NX_IN_CONTAINER:-}" ] && { [ "$CONTAINER" = yes ] || { [ "$CONTAINE
         if [ "$ENGINE" = podman ]; then user+=(--userns=keep-id); fi
         tty=()
         if [ -t 1 ]; then tty=(-t); fi
+        # The container's first process hands Stop and Ctrl+C on to the build: bash alone would wait for the
+        # compiler to finish, and "kill" can't reach inside from here.
+        first='bash "$@" & build=$!; trap "trap - TERM INT; if [ $$ = 1 ]; then kill -TERM -1; else kill \$build; fi; exit 130" TERM INT; wait $build'
         exec "$ENGINE" run --rm ${platform[@]+"${platform[@]}"} ${tty[@]+"${tty[@]}"} "${user[@]}" --security-opt label=disable "${mounts[@]}" -w "$ROOT" \
-            -e H2NX_IN_CONTAINER=1 -e HOME=/tmp h2nx-build bash "$ROOT/build.sh" ${args[@]+"${args[@]}"}
+            -e H2NX_IN_CONTAINER=1 -e H2NX_PROGRESS="${H2NX_PROGRESS:-}" -e HOME=/tmp \
+            h2nx-build bash -c "$first" h2nx "$ROOT/build.sh" ${args[@]+"${args[@]}"}
     fi
     [ "$CONTAINER" = yes ] && die "--container needs Podman or Docker"
 fi

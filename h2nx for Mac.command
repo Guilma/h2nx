@@ -1,15 +1,17 @@
 #!/bin/bash
-# h2nx on a Mac: opens its page (installer/mac/app.py) in the browser.
-# Double-click this file, or in Terminal: bash "h2nx for Mac.command"
+# h2nx on a Mac: opens the installer in your browser.
+#
+# In Terminal: type  bash  and a space, drag this file onto the window, press Enter.
+# You can drag your .iso after it, on the same line: it is then already chosen.
 #
 #   --terminal [options]   without the page, all in Terminal
 #                          (--terminal --help lists the options)
-cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || exit 1
 if [ "${1:-}" = --terminal ]; then
     shift
-    exec bash scripts/mac-build.sh "$@"
+    exec bash "$HERE/scripts/page-build.sh" "$@"
 fi
-[ "$(uname -s)" = Darwin ] || { echo "This program is for macOS; elsewhere, use build.sh."; exit 1; }
+[ "$(uname -s)" = Darwin ] || { echo "This file is for macOS. On Linux, use \"h2nx for Linux.sh\"."; exit 1; }
 # Python comes with Apple's developer tools
 if ! xcode-select -p >/dev/null 2>&1; then
     echo "h2nx needs Apple's developer tools (free)."
@@ -18,4 +20,4 @@ if ! xcode-select -p >/dev/null 2>&1; then
     until xcode-select -p >/dev/null 2>&1; do printf '.'; sleep 10; done
     echo
 fi
-exec /usr/bin/env python3 -I installer/mac/app.py "$@"
+exec /usr/bin/env python3 -I "$HERE/installer/page/app.py" "$@"

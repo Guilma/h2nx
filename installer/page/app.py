@@ -1,26 +1,29 @@
 #!/usr/bin/env python3
-"""h2nx on a Mac: the page.
+"""h2nx on a Mac, Linux or a Windows PC: the installer's page.
 
 A page in the browser, served by this program to this computer alone
 (127.0.0.1, with a new key each time it starts). It runs
-scripts/mac-build.sh, which does the work, and shows how far it is from the
-@@ lines it writes. The page sends nothing to the Internet.
+scripts/page-build.sh (Mac, Linux) or installer/page/windows.py (Windows),
+which does the work, and shows how far it is from the @@ lines it writes. The
+page sends nothing to the Internet.
 
 Python's standard library only (3.9 or newer, Apple's own).
 """
 import argparse
+import getpass
 import hmac
 import http.server
 import json
 import os
-import pty
 import re
 import secrets
+import shutil
 import signal
 import subprocess
 import sys
 import threading
 import time
+import webbrowser
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -28,9 +31,12 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 OUT = ROOT / "out" / "switch" / "h2nx"
 LAST = ROOT / "build" / "last-disc.txt"
-LOG = ROOT / "build" / "mac.log"
-SCRIPT = ROOT / "scripts" / "mac-build.sh"
-VOLUMES = Path(os.environ.get("H2NX_VOLUMES", "/Volumes"))
+LOG = ROOT / "build" / "page.log"
+WIN = os.name == "nt" or bool(os.environ.get("H2NX_AS_WINDOWS"))    # the second: for the tests
+MAC = sys.platform == "darwin"
+SCRIPT = HERE / "windows.py" if WIN else ROOT / "scripts" / "page-build.sh"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(HERE))
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b[()][A-Z0-9]")
 STEPS = [("tools", "Tools"), ("update", "The game's 1.5 update"), ("disc", "Reading your disc"),
          ("lift", "Translating the code"), ("effects", "Sound effects"), ("switch", "Building for the Switch"),
@@ -51,16 +57,51 @@ def is_xbox_image(path):
     return False
 
 
-def osascript(*lines, args=()):
-    cmd = ["osascript"]
-    for line in lines:
-        cmd += ["-e", line]
-    r = subprocess.run(cmd + list(args), capture_output=True, text=True)
-    return r.stdout.rstrip("\n") if r.returncode == 0 else None
+CHOOSE = r"""
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+Add-Type -AssemblyName System.Windows.Forms
+$front = New-Object Windows.Forms.Form -Property @{TopMost = $true}
+$f = New-Object Windows.Forms.OpenFileDialog -Property @{Title = '%s'; Filter = 'Disc images (*.iso;*.xiso)|*.iso;*.xiso|*.*|*.*'}
+if ($f.ShowDialog($front) -eq 'OK') { [Console]::Write($f.FileName) }
+"""
+
+
+def has_window():
+    """Whether this computer can show a window to choose a file."""
+    return WIN or bool(shutil.which("osascript") or shutil.which("zenity") or shutil.which("kdialog"))
+
+
+def ask_image():
+    """The file chosen in a window of the system, or None."""
+    text = "Your Halo 2 disc image (Xbox, USA/Europe)"
+    if WIN:
+        r = subprocess.run(["powershell", "-NoProfile", "-STA", "-Command", CHOOSE % text], stdin=subprocess.DEVNULL,
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return r.stdout.decode("utf-8", "replace").strip("\ufeff\r\n") or None
+    if shutil.which("osascript"):
+        cmd = ["osascript", "-e", "activate", "-e", 'POSIX path of (choose file with prompt "%s")' % text]
+    elif shutil.which("zenity"):
+        cmd = ["zenity", "--file-selection", "--title=" + text, "--file-filter=Disc images | *.iso *.xiso *.ISO", "--file-filter=* | *"]
+    else:
+        cmd = ["kdialog", "--title", text, "--getopenfilename", str(Path.home()), "*.iso *.xiso *.ISO"]
+    r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    return r.stdout.rstrip("\n") or None if r.returncode == 0 else None
+
+
+def reveal(path, select=False):
+    try:
+        if WIN:
+            subprocess.Popen(["explorer", "/select," + str(path)] if select else ["explorer", str(path)])
+        elif MAC or shutil.which("osascript"):
+            subprocess.run(["open"] + (["-R"] if select else []) + [str(path)])
+        else:
+            subprocess.Popen(["xdg-open", str(path.parent if select else path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        pass
 
 
 class Worker:
-    """scripts/mac-build.sh at work, and what it said."""
+    """The build program at work, and what it said."""
 
     def __init__(self):
         self.lock = threading.Lock()
@@ -95,7 +136,7 @@ class Worker:
                     self.error = rest[:1].upper() + rest[1:]
                 return
             if "sound effects (reverb" in text:
-                self.notes.append("The sound effects couldn't be read on this Mac: the game works, without reverb "
+                self.notes.append("The sound effects couldn't be read on this computer: the game works, without reverb "
                                   "or radio voices.")
             self.log.append(text)
             del self.log[:-400]
@@ -106,16 +147,30 @@ class Worker:
                 return False
             self.reset(phase, steps)
             env = dict(os.environ, H2NX_GUI="1", TERM="dumb", LANG=os.environ.get("LANG", "en_US.UTF-8"),
-                       SUDO_ASKPASS=str(HERE / "askpass.sh"), HOMEBREW_NO_ENV_HINTS="1", HOMEBREW_NO_COLOR="1")
-            # a terminal of its own: sudo remembers the password there for a few minutes, instead of asking again
-            self.pid, fd = pty.fork()
-            if self.pid == 0:
-                os.chdir(ROOT)
-                os.execve("/bin/bash", ["/bin/bash", str(SCRIPT)] + args, env)
-        threading.Thread(target=self._follow, args=(fd,), daemon=True).start()
+                       HOMEBREW_NO_ENV_HINTS="1", HOMEBREW_NO_COLOR="1")
+            if shutil.which("osascript"):
+                env["SUDO_ASKPASS"] = str(HERE / "askpass.sh")
+            if WIN:
+                p = subprocess.Popen([sys.executable, "-I", "-X", "utf8", str(SCRIPT)] + args, cwd=ROOT, env=env, stdin=subprocess.DEVNULL,
+                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                     **({"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {"start_new_session": True}))
+                self.pid, fd, wait = p.pid, p.stdout.fileno(), p.wait
+            else:
+                # a terminal of its own: sudo remembers the password there for a few minutes, instead of asking again
+                import pty
+                self.pid, fd = pty.fork()
+                if self.pid == 0:
+                    os.chdir(ROOT)
+                    os.execve("/bin/bash", ["/bin/bash", str(SCRIPT)] + args, env)
+                pid = self.pid
+
+                def wait():
+                    os.close(fd)
+                    return os.waitpid(pid, 0)[1]
+        threading.Thread(target=self._follow, args=(fd, wait), daemon=True).start()
         return True
 
-    def _follow(self, fd):
+    def _follow(self, fd, wait):
         LOG.parent.mkdir(exist_ok=True)
         rest = b""
         with open(LOG, "ab") as log:
@@ -133,8 +188,7 @@ class Worker:
                 for one in lines:
                     self.line(one.decode("utf-8", "replace"))
         self.line(rest.decode("utf-8", "replace"))
-        os.close(fd)
-        _, status = os.waitpid(self.pid, 0)
+        status = wait()
         with self.lock:
             self.pid, self.ended = None, time.time()
             if self.phase == "stopping":
@@ -149,7 +203,13 @@ class Worker:
         with self.lock:
             if self.pid:
                 self.phase = "stopping"
-                os.killpg(self.pid, signal.SIGTERM)     # pty.fork made it the leader of its group
+                if os.name == "nt":
+                    subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.pid)], capture_output=True)
+                else:
+                    os.killpg(self.pid, signal.SIGTERM)     # it leads its own group
+                if WIN:         # the build itself, in its own Linux
+                    import windows
+                    threading.Thread(target=windows.wsl, args=("--terminate", windows.DISTRO), daemon=True).start()
 
     def state(self):
         with self.lock:
@@ -170,18 +230,33 @@ class App:
         self.seen = time.time()
         self.disc = disc
         if not self.disc and LAST.is_file():
-            last = LAST.read_text().strip()
+            last = LAST.read_text(encoding="utf-8").strip()
             self.disc = last if os.path.isfile(last) else ""
         if (OUT / "h2nx.nro").is_file():        # built already: the copy's page first
             self.worker.reset("done", [])
 
     def cards(self):
         """The SD cards that have been used in a Switch."""
-        try:
-            return [str(v) for v in sorted(VOLUMES.iterdir())
-                    if any((v / d).is_dir() for d in ("Nintendo", "atmosphere", "switch")) and os.access(v, os.W_OK)]
-        except OSError:
-            return []
+        found = []
+        if os.name == "nt":
+            system = os.environ.get("SystemDrive", "C:")[:1].upper()
+            found = [Path(c + ":\\") for c in "CDEFGHIJKLMNOPQRSTUVWXYZ" if c != system and os.path.isdir(c + ":\\")]
+        else:
+            places = [os.environ["H2NX_VOLUMES"]] if "H2NX_VOLUMES" in os.environ else ["/Volumes"] if MAC else \
+                ["/media/" + getpass.getuser(), "/run/media/" + getpass.getuser(), "/media", "/mnt"]
+            for place in places:
+                try:
+                    found += sorted(Path(place).iterdir())
+                except OSError:
+                    pass
+        cards = []
+        for v in found:
+            try:
+                if any((v / d).is_dir() for d in ("Nintendo", "atmosphere", "switch")) and os.access(v, os.W_OK):
+                    cards.append(str(v))
+            except OSError:
+                pass
+        return cards
 
     def leftovers(self):
         """A whole image left on a card beside the one in parts: h2nx could take it."""
@@ -198,9 +273,11 @@ class App:
         s["disc"] = {"path": self.disc, "name": os.path.basename(self.disc),
                      "gb": round(os.path.getsize(self.disc) / 1e9, 1)} if os.path.isfile(self.disc) else None
         s["out"] = [{"name": p.name, "mb": round(p.stat().st_size / 1e6)} for p in sorted(OUT.glob("*"))
-                    if p.name == "h2nx.nro" or re.search(r"\.xiso\.\d\d$", p.name)]
-        s["parts"] = sum(1 for f in s["out"] if f["name"] != "h2nx.nro")
-        s["nro"] = len(s["out"]) > s["parts"]
+                    if p.name in ("h2nx.nro", "vk_pipeline.cache", "vk_pipeline.cache.id") or re.search(r"\.xiso\.\d\d$", p.name)]
+        s["parts"] = sum(1 for f in s["out"] if ".xiso." in f["name"])
+        s["nro"] = any(f["name"] == "h2nx.nro" for f in s["out"])
+        s["prepared"] = any(f["name"] == "vk_pipeline.cache" for f in s["out"])
+        s["window"], s["windows"] = has_window(), WIN
         s["cards"] = self.cards()
         s["leftovers"] = self.leftovers()
         return s
@@ -209,8 +286,8 @@ class App:
         """Something the page asks for: None, or what is wrong."""
         busy = self.worker.pid is not None
         if what == "pick" and not busy:
-            path = osascript("activate", 'POSIX path of (choose file with prompt "Your Halo 2 disc image '
-                             '(Xbox, USA/Europe)")')
+            typed = str(form.get("path", "")).strip().strip("'\"")
+            path = os.path.expanduser(typed) if typed else ask_image() if has_window() else None
             if path and not is_xbox_image(path):
                 return "\"%s\" isn't an Xbox disc image." % os.path.basename(path)
             self.disc = path or self.disc
@@ -240,9 +317,9 @@ class App:
         elif what == "back" and not busy:
             self.worker.reset("done" if form.get("done") and any(OUT.glob("h2nx.nro")) else "idle", [])
         elif what == "show":
-            subprocess.run(["open", "-R", str(next(iter(sorted(OUT.glob("h2nx.nro")) or sorted(OUT.glob("*.xiso.00"))), OUT))])
+            reveal(next(iter(sorted(OUT.glob("h2nx.nro")) or sorted(OUT.glob("*.xiso.00"))), OUT), True)
         elif what == "log":
-            subprocess.run(["open", str(LOG)])
+            reveal(LOG)
         elif what == "quit" and not busy:
             threading.Timer(0.3, lambda: os._exit(0)).start()
         return None
@@ -307,21 +384,30 @@ def handler(app, port):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="h2nx on a Mac: the page")
-    ap.add_argument("--disc", default="", help="the disc image")
+    ap = argparse.ArgumentParser(description="h2nx: the installer's page")
+    ap.add_argument("disc", nargs="?", default="", help="the disc image, dragged onto the window")
     ap.add_argument("--port", type=int, default=0)
     ap.add_argument("--no-open", action="store_true", help="give the address without opening the browser")
     a = ap.parse_args()
-    app = App(a.disc)
+    if WIN:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    disc = os.path.abspath(a.disc) if a.disc else ""
+    if disc and not is_xbox_image(disc):
+        print("\"%s\" isn't an Xbox disc image.\n" % disc)
+        disc = ""
+    app = App(disc)
     server = http.server.ThreadingHTTPServer(("127.0.0.1", a.port), http.server.BaseHTTPRequestHandler)
     port = server.server_address[1]
     server.RequestHandlerClass = handler(app, port)
     server.daemon_threads = True
     url = "http://127.0.0.1:%d/?k=%s" % (port, app.key)
-    print("h2nx is open in your browser. If it isn't, open this address:\n\n  %s\n\n"
+    print("The installer is open in your browser. If it isn't, open this address:\n\n  %s\n\n"
           "Keep this window open while it works." % url, flush=True)
     if not a.no_open:
-        subprocess.run(["open", url])
+        if MAC:
+            subprocess.run(["open", url])
+        elif WIN or os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"):     # else it could be a text browser
+            webbrowser.open(url)
 
     def idle():         # the page closed for an hour, and nothing at work
         while True:
