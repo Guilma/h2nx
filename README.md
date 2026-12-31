@@ -181,7 +181,7 @@ From the original project, and kept here:
 | --- | --- |
 | **Online play and System Link** don't work | Not done in the original either |
 | **On a Mac, the graphics can't be prepared on the computer**: the first start on the Switch takes 15 to 25 minutes, once | The driver's PC copy only runs on Linux. Building on Linux or Windows avoids it |
-| **On a Mac, the sound effects may not be read**: the game then plays without reverb or radio voices, and the page says so | Being looked into |
+| **On a Mac, the sound effects may not be read**: the game then plays without reverb or radio voices, and the page says so | Open. Building on Linux or Windows avoids it |
 | **The first start's question** (image or install, processor's speed) is only asked once | To change the speed later, edit `cpu_mhz` in `switch/h2nx/h2nx start.txt` (0, 1224 or 1785). Delete that file to be asked again |
 | **The experimental 60 frames per second** dips in busy fights, docked and handheld | From the original |
 | **Some sounds** are slightly off | From the original |
