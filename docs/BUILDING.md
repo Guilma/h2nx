@@ -1,4 +1,7 @@
-# Making h2nx on your computer
+# Making h2nx on your computer, with commands
+
+> [!TIP]
+> The [installer's page](../README.md#how-to-use-it) does all of this for you, on Windows, a Mac or Linux.
 
 This turns your own Halo 2 disc into a game your Switch can run. You install two programs, download one file, and run one command. Expect it to take 20 minutes to an hour, mostly waiting.
 
@@ -37,7 +40,7 @@ Open a terminal and run the line for your system:
 ## 2. Download h2nx
 
 ```bash
-git clone https://github.com/dukeflywalker/h2nx.git
+git clone https://github.com/Guilma/h2nx.git
 cd h2nx
 ```
 

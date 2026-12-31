@@ -1,5 +1,9 @@
 # Installing h2nx on Windows
 
+> [!NOTE]
+> This guide is for the **original project's setup program**, h2nx-setup.exe, from [its releases page](https://github.com/dukeflywalker/h2nx/releases/latest).
+> It doesn't have this fork's changes (playing from the disc image). For this fork's installer, see the [README](../README.md#windows).
+
 **h2nx Setup** makes h2nx from your own Halo 2 disc and puts it on your Switch. You pick your disc image and your Switch, and press Install. It shows what it's doing and how long is left.
 
 ## What you need
@@ -12,7 +16,7 @@
 
 ## Install it
 
-1. Download **h2nx-setup.exe** from the [releases page](../../../releases/latest) and open it.
+1. Download **h2nx-setup.exe** from the [releases page](https://github.com/dukeflywalker/h2nx/releases/latest) and open it.
 
    Windows may say *"Windows protected your PC"*, because the setup isn't signed by a company. Click **More info**, then **Run anyway**.
 
@@ -46,7 +50,7 @@ Open h2nx Setup again and press **Install**. It remembers your disc image and yo
 - **The SD card isn't in the list?** Take it out and put it back in. Over USB, check that Hekate's screen says the SD card is shared.
 - **The wrong disc?** It must be Halo 2 for USA/Europe. The setup checks every file and tells you if it isn't.
 
-For anything else, [open an issue](../../../issues/new/choose) and attach the log.
+For anything else, [open an issue](https://github.com/dukeflywalker/h2nx/issues/new/choose) and attach the log.
 
 ## What it puts on your PC
 

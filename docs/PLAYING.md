@@ -5,7 +5,7 @@
 1. **Hold R while opening any game** on your Switch, and keep holding until the Homebrew Menu opens. Don't open it from the Album: that doesn't give the game enough memory.
 2. Start **h2nx**.
 
-**Built with `--on-switch`, or on a Mac?** Put your disc image in `switch/h2nx`, beside `h2nx.nro`. The first start asks how to play it: straight from the image, or installed to the card (about 4.5 GB, once; the image can then be deleted). It also asks for the processor's speed: faster can smooth big fights, with more heat and less battery. To change that later, edit `cpu_mhz` in `switch/h2nx/h2nx start.txt` (0, 1224 or 1785).
+**Built with this fork's installer, or with `--on-switch`?** Put your disc image in `switch/h2nx`, beside `h2nx.nro`. The first start asks how to play it: straight from the image, or installed to the card (about 4.5 GB, once; the image can then be deleted). It also asks for the processor's speed: faster can smooth big fights, with more heat and less battery. To change that later, edit `cpu_mhz` in `switch/h2nx/h2nx start.txt` (0, 1224 or 1785).
 
 **The first start takes seconds**, because the game's graphics were prepared on your computer while it was made.
 

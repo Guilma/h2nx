@@ -12,7 +12,7 @@ The Mac builds **one file, `h2nx.nro`**, from your own Halo 2 disc. The SD card 
 
 Open Terminal, type `bash ` (with the space), drag **h2nx for Mac.command** onto the window, and press Enter. A page opens in your browser: choose the image and click **Build**. The first time takes from 30 minutes to over an hour. The tools (Homebrew, devkitPro) install by themselves, and macOS asks for your password for them. If you stop it, it carries on from where it was.
 
-Your Mac serves the page to itself alone. To do without it: `bash "h2nx for Mac.command" --terminal --help`.
+(The same page works on Windows and Linux: see the [README](../README.md#how-to-use-it).) Your Mac serves the page to itself alone. To do without it: `bash "h2nx for Mac.command" --terminal --help`.
 
 ## 2. Put both files on the Switch
 
@@ -38,6 +38,6 @@ haloce-nx is a decompilation: its code is public, and its `.nro` holds nothing f
 ## If something goes wrong
 
 - **The sound effects couldn't be read:** the game works, without reverb or radio voices. Attach `build/host/build.log` and `build/host/run.*/log.txt` to a report.
-- **The build stops:** **Open the full log** shows `build/mac.log`. If memory runs out: `--terminal --jobs 2`.
+- **The build stops:** **Open the full log** shows `build/page.log`. If memory runs out: `--terminal --jobs 2`.
 - **A problem on the Switch:** the details are in `switch/h2nx/h2nx.log`. If the game misbehaves from the image, delete `h2nx start.txt` in the same folder, start h2nx again and choose **Install to the card**.
 - **With Docker or Podman** (on a real Mac): `./build.sh --container --on-switch --disc … --update …` prepares the graphics too, to copy beside `h2nx.nro`.
