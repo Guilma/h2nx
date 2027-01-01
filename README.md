@@ -182,6 +182,7 @@ Compared with [dukeflywalker/h2nx](https://github.com/dukeflywalker/h2nx) 1.1.0
 | Files on the card | The whole game folder, unpacked on the computer | `h2nx.nro` and your `.iso` | Played |
 | FAT32 cards | | The image is split, and the game reads the parts as one disc | Played |
 | Stopping | | Stop also stops the compilers inside the container, and the next build carries on | Tests on a computer |
+| The game's 1.5 update | Looked for in halo2-recomp's newest release, where it is no longer found since 1.2.6: the build stops | Taken from release 1.2.5, and refused if it is not the expected file | Downloaded, and used in a complete build on Linux |
 | Graphics driver | Downloaded and used as it comes | Compared with the expected file, and refused if it is another one | Tests on a computer |
 | Commands | | `build.sh --on-switch` makes only `h2nx.nro`; `--with-disc` prepares the image too | Played |
 
@@ -217,7 +218,7 @@ the `.iso`, the `.nro` or files of the game.
 | --- | --- |
 | Playing | The campaign past The Arbiter, from the disc image, on one modded Switch, with builds made on a Mac |
 | Mac | Builds made on a Mac with an earlier version of this installer. This version ran against simulated macOS commands, with Apple's own bash 3.2 |
-| Linux | The launcher, the page, Stop and the copy, with the long steps simulated. The container that compiles is the original project's. **A complete build with this installer has not been done yet** |
+| Linux | The launcher, the page, Stop and the copy, with the long steps simulated. The container that compiles is the original project's. A complete build was made from nothing on Ubuntu 26.04, with the launcher in a terminal and the computer's own tools: 28 minutes on a 4-core PC. **A complete build in the container has not been done yet** |
 | Windows | The launcher and the page with real Windows programs under Wine, and every step with a stand-in for WSL. **A complete build on a real Windows PC has not been done yet** |
 
 If you try one of the last two, tell us in the [issues](https://github.com/Guilma/h2nx/issues), also when it works. Meanwhile, the
@@ -260,7 +261,7 @@ own legally obtained copy of the game. Running homebrew requires custom firmware
 console banned. There is no warranty: keep a backup of your console's storage.
 
 Halo 2's 1.5 update is not in this repository. As in the original, the build downloads it from
-[halo2-recomp](https://github.com/dalves408/halo2-recomp)'s releases and applies it to the files of your disc.
+[halo2-recomp](https://github.com/dalves408/halo2-recomp)'s release 1.2.5 and applies it to the files of your disc.
 
 Source code is under the GPL-3.0 license (see [LICENSE](LICENSE)). Parts from other projects keep their own licences, listed in
 [THIRD_PARTY.md](THIRD_PARTY.md).

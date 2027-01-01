@@ -20,7 +20,7 @@ B="$T/bin"
 mkdir -p "$B" "$T/brew/opt" "$T/tmp"
 for f in /bin/* /usr/bin/*; do
     case "${f##*/}" in bash|sh|uname|df|brew|open|xz|glslc|ninja|cmake|gcc|pkg-config|podman|docker|sudo|apt-get|osascript|zenity|kdialog|xdg-open) ;;
-    *) ln -sf "$f" "$B/${f##*/}" ;; esac
+    *) ln -sfn "$f" "$B/${f##*/}" ;; esac
 done
 ln -sf "$(python3 -c 'import sys; print(sys.executable)')" "$B/python3"
 ln -sf "$SH" "$B/bash"; ln -sf "$SH" "$B/sh"

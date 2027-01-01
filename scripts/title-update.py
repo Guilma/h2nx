@@ -28,7 +28,7 @@ if update.is_file():
                 (installer / "patches" / base).write_bytes(z.read(entry))
                 got.add(base.rsplit(".tu15", 1)[0])
     if len(got) < len(manifest["files"]):
-        sys.exit("ERROR: no title update patches in %s: it should be halo2-recomp's release ZIP, 1.1.9 or later" % update)
+        sys.exit("ERROR: no title update patches in %s: it should be halo2-recomp's release ZIP, from 1.1.9 to 1.2.5 (the later ones don't have them as files)" % update)
     sys.exit(0)
 
 sys.path.insert(0, str(installer))

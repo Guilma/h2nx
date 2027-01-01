@@ -4,10 +4,11 @@
 # is enough, the build then runs in devkitPro's own container. On a Mac,
 # start "h2nx for Mac.command" instead: it installs what is needed and runs this.
 #
-#   ./build.sh --disc "Halo 2.iso" --update Halo2-Recomp-v1.2.0-Windows-x64.zip
+#   ./build.sh --disc "Halo 2.iso" --update Halo2-Recomp-v1.2.5-Windows-x64.zip
 #
 #   --disc FILE      your disc image (.iso or .xiso), or a folder of its files
-#   --update FILE    title update 1.5: halo2-recomp's release ZIP, or a folder
+#   --update FILE    title update 1.5: halo2-recomp's release ZIP (1.1.9 to 1.2.5: later
+#                    ones don't have it as files), or a folder
 #                    with the 1.5 default.xbe and downloader.xbe of your Xbox
 #   --devkitpro DIR  devkitPro, if it is not in /opt/devkitpro
 #   --nvk-sdk DIR    the NVK SDK's portlibs/switch folder, if not in build/nvk-sdk
@@ -84,7 +85,7 @@ while [ $# -gt 0 ]; do
     --plan)       PLAN=1; shift ;;
     --on-switch)  ON_SWITCH=1; shift ;;
     --with-disc)  WITH_DISC=1; shift ;;
-    -h|--help)    sed -n '2,27p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help)    sed -n '2,28p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) die "I don't know the option $1 (try --help)" ;;
     esac
 done

@@ -49,7 +49,7 @@ cd h2nx
 Put both of these in your **Downloads** folder.
 
 - **Your Halo 2 disc image**, a `.iso` file made from your own disc. It must be the USA/Europe version. The build checks it and tells you if it's the wrong one.
-- **Halo 2's last update (1.5).** Go to the [halo2-recomp releases page](https://github.com/dalves408/halo2-recomp/releases) and download the file named `Halo2-Recomp-v…-Windows-x64.zip`. Leave it zipped. *(If you have an Xbox with the update, you can use its `default.xbe` and `downloader.xbe` in a folder instead.)*
+- **Halo 2's last update (1.5).** Download [`Halo2-Recomp-v1.2.5-Windows-x64.zip`](https://github.com/dalves408/halo2-recomp/releases/download/v1.2.5/Halo2-Recomp-v1.2.5-Windows-x64.zip) from halo2-recomp, and leave it zipped. Take this version and not a newer one: from 1.2.6 on, the update isn't in the ZIP in a form this build can read. *(If you have an Xbox with the update, you can use its `default.xbe` and `downloader.xbe` in a folder instead.)*
 
 ## 4. Run the build
 
@@ -58,13 +58,13 @@ Type the command for your system. Change the two file names to match yours, and 
 **Windows** (replace `YOURNAME` with your Windows user name):
 
 ```bash
-./build.sh --disc "/mnt/c/Users/YOURNAME/Downloads/Halo 2.iso" --update "/mnt/c/Users/YOURNAME/Downloads/Halo2-Recomp-v1.2.0-Windows-x64.zip"
+./build.sh --disc "/mnt/c/Users/YOURNAME/Downloads/Halo 2.iso" --update "/mnt/c/Users/YOURNAME/Downloads/Halo2-Recomp-v1.2.5-Windows-x64.zip"
 ```
 
 **Linux:**
 
 ```bash
-./build.sh --disc "$HOME/Downloads/Halo 2.iso" --update "$HOME/Downloads/Halo2-Recomp-v1.2.0-Windows-x64.zip"
+./build.sh --disc "$HOME/Downloads/Halo 2.iso" --update "$HOME/Downloads/Halo2-Recomp-v1.2.5-Windows-x64.zip"
 ```
 
 The first part downloads the Switch tools (about 1 GB). Then it copies your game, translates it, and builds it, saying what it's doing as it goes. If it stops partway, run the same command again. It carries on from where it stopped.
