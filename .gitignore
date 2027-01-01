@@ -25,6 +25,7 @@ SaveData*/
 build/
 build-*/
 out/
+server-data/
 .venv/
 __pycache__/
 *.pyc
