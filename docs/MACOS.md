@@ -28,8 +28,15 @@ Hold **R** while you start a game, then open **h2nx** in the Homebrew Menu. The 
 - **Play from the disc image**: right away. h2nx reads the game in the `.iso`, and unpacks nothing.
 - **Install to the card**: unpacks the game (about 4.5 GB), then offers to delete the image.
 - **Processor speed**: 1020 MHz as usual, 1224 or 1785. Faster can smooth big fights, with more heat and less battery.
+- **Multiplayer**: System Link and a server's address. You can come back to it any time: hold **−** as h2nx starts.
 
 The first start then prepares the graphics, once: keep the Switch plugged in. Later starts go straight to the game. The menu doesn't come back: to change the processor's speed later, edit `cpu_mhz` in `switch/h2nx/h2nx start.txt` (0, 1224 or 1785).
+
+## 4. Play with friends in other homes
+
+Your Mac can be the server that brings the Switches together. In Terminal, type `bash ` (with the space), drag **h2nx server for Mac.command** onto the window, and press Enter. [Multiplayer server](SERVER.md) explains the rest. It hasn't been run on a real Mac yet.
+
+On the same network, you don't need it: see [Multiplayer](PLAYING.md#multiplayer).
 
 ## Why the Mac is needed once
 

@@ -19,6 +19,8 @@ body:
         - Playing handheld
         - Playing docked
         - Both
+        - Multiplayer between consoles
+        - The multiplayer server
         - Building it
     validations:
       required: true
@@ -38,7 +40,13 @@ body:
       label: Is it overclocked?
       placeholder: "No, or the speeds you set"
   - type: textarea
+    id: players
+    attributes:
+      label: For multiplayer, who was there?
+      description: Who created the game, what each player used (Switch, PC, server), and whether you were on the same network. Don't write anyone's address.
+      placeholder: "My Switch created the game, a friend's Switch joined through my PC's server"
+  - type: textarea
     id: log
     attributes:
       label: Log
-      description: Drag in `h2nx.log` from `/switch/h2nx` on your SD card (`h2nx.prev.log` if you've started the game again since). For a build that fails, paste the last lines instead.
+      description: Drag in `h2nx.log` from `/switch/h2nx` on your SD card (`h2nx.prev.log` if you've started the game again since). For a build that fails or the server, paste the last lines instead, without the addresses.

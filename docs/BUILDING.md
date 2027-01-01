@@ -40,7 +40,7 @@ Open a terminal and run the line for your system:
 ## 2. Download h2nx
 
 ```bash
-git clone https://github.com/Guilma/h2nx.git
+git clone -b beta-multiplayer-untested https://github.com/Guilma/h2nx.git
 cd h2nx
 ```
 
@@ -78,7 +78,7 @@ When it says **Done**, open the finished folder:
 
 Copy the **h2nx** folder you see there into the **switch** folder on your SD card, so you end up with `/switch/h2nx/h2nx.nro`.
 
-Next: [playing](PLAYING.md).
+Next: [playing](PLAYING.md), and [the server](SERVER.md) for multiplayer with friends in other homes. The server isn't part of the build: it starts as it is.
 
 ## Getting a newer version
 
@@ -89,7 +89,7 @@ cd h2nx
 git pull
 ```
 
-Run the step 4 command again. It's usually quicker than the first time. Copy the new `h2nx.nro` from `out/switch/h2nx` over the old one on your SD card. Your saves stay where they are.
+Run the step 4 command again. It's usually quicker than the first time. Copy the new `h2nx.nro` from `out/switch/h2nx` over the old one on your SD card. Your saves, settings and servers stay where they are.
 
 ## If it goes wrong
 
@@ -134,3 +134,16 @@ If you already use devkitPro, the build uses it instead of the box. Install devk
 5. Prepares the Switch's graphics on your computer, so the first start on the Switch takes seconds instead of 15 to 25 minutes. For this it downloads a copy of the Switch's graphics driver made to run on a PC (about 5 MB, from h2nx's releases page). If this step can't run, the build still finishes, and the Switch prepares the graphics itself the first time you start it.
 
 Everything made from the game stays on your computer, and git ignores it.
+
+## Trying the multiplayer on a computer
+
+On Linux, after a build, real copies of the game can play together on the PC, without a picture or sound. It needs `cmake`, `ninja`, `gcc`, SDL2's and OpenSSL's development files, `bwrap` (the package is `bubblewrap`), 8 GB of memory and a core for two copies. From h2nx's folder:
+
+```sh
+cmake -S nx -B build/pc -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS_RELEASE="-O1 -DNDEBUG" \
+    -DH2NX_VULKAN=OFF -DXBOX_DSP_XLAT= -DH2NX_PAGEMAP=ON -DH2NX_SWITCH_LINK=ON
+cmake --build build/pc
+python3 nx/tests/players_meet.py build/pc/h2nx halo2-native-tu15/game --profile PROFILE --server --players 3 --fight 20
+```
+
+`PROFILE` is a Halo 2 player profile: the one in [halo2-recomp](https://github.com/dalves408/halo2-recomp), `halo2-native-tu15/linux-server/docker/profile-template/profile`, will do. `--help` lists the options. Everything happens inside a network of its own: nothing is sent to yours. `H2NX_PAGEMAP` and `H2NX_SWITCH_LINK` give the PC the Switch's memory layout and its side of the network code.

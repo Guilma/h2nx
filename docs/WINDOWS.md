@@ -2,7 +2,7 @@
 
 > [!NOTE]
 > This guide is for the **original project's setup program**, h2nx-setup.exe, from [its releases page](https://github.com/dukeflywalker/h2nx/releases/latest).
-> It doesn't have this fork's changes (playing from the disc image). For this fork's installer, see the [README](../README.md#windows).
+> It doesn't have this fork's changes: playing from the disc image, multiplayer between consoles and its [server](SERVER.md). For this fork's installer, see the [README](../README.md#windows).
 
 **h2nx Setup** makes h2nx from your own Halo 2 disc and puts it on your Switch. You pick your disc image and your Switch, and press Install. It shows what it's doing and how long is left.
 
