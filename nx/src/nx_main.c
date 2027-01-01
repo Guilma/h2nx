@@ -45,10 +45,13 @@
 #include <kernel/nvnet.h>
 #ifdef H2NX_VULKAN
 #include "nx_render_thread.h"
+#else
+#include <kernel/nv2a_backend_ext.h>
 #endif
 #include <video/video_player.h>
 
 #include "nx.h"
+#include "h2nx_net.h"
 
 extern ptrdiff_t g_xbox_mem_offset;
 extern MCPXAPUState *g_apu_state;   /* the toolkit's APU model (apu_mmio_hook.c reads it) */
@@ -75,6 +78,30 @@ extern void xbox_IrqSafePoint(void);
 #define H2_D3D_FENCE_NOTIFY     5u
 
 #define GUEST32(va) (*(volatile uint32_t *)((uintptr_t)XBOX_HOST((uint32_t)(va))))
+
+#ifndef H2NX_VULKAN
+/* RECOMP_GPU=none (desktop tests): nothing is drawn, as halo2-recomp's dedicated server does (its src/main.c). The
+ * software rasteriser takes a core for a few frames a second, and a test of several games at once wants none. */
+static void none_clear(const Nv2aSurface *s, const Nv2aRenderState *rs, uint32_t flags, uint32_t argb, uint32_t zs)
+{ (void)s; (void)rs; (void)flags; (void)argb; (void)zs; }
+static void none_draw(const Nv2aSurface *s, const Nv2aBatch *b) { (void)s; (void)b; }
+static void none_flip(void) {}
+static void none_xdraw(const Nv2aSurface *s, const Nv2aXBatch *b) { (void)s; (void)b; }
+static int none_xdraw_vsh(const Nv2aSurface *s, const Nv2aXVsBatch *b) { (void)s; (void)b; return 1; }
+static int none_raw_ok(void) { return 1; }
+
+static void no_picture(void)
+{
+    static const Nv2aBackend base = { none_clear, none_draw, none_flip };
+    static const Nv2aBackendExt ext = { .draw = none_xdraw, .draw_vsh = none_xdraw_vsh, .vsh_raw_ok = none_raw_ok };
+    const char *e = getenv("RECOMP_GPU");
+    if (!e || strcmp(e, "none"))
+        return;
+    nv2a_backend_ext_register(&ext);
+    nv2a_backend_register(&base);
+    fprintf(stderr, "[GPU] nothing is drawn (RECOMP_GPU=none)\n");
+}
+#endif
 
 static void set_default(const char *name, const char *value)
 {
@@ -410,6 +437,8 @@ static int guest_boot(void)
 
 #ifdef H2NX_VULKAN
     h2nx_vk_install();                  /* RECOMP_GPU=cpu: the software rasteriser */
+#else
+    no_picture();
 #endif
     nv2a_pb_set_semaphore_handler(h2_gpu_semaphore);
     nv2a_pb_set_software_method_handler(h2_gpu_software_method_exec);
@@ -483,6 +512,7 @@ int main(int argc, char **argv)
     {   /* the in-game h2nx Settings page's file: H2NX_SETTINGS_FILE, else the working folder */
         extern void h2nx_settings_start(const char *dir);
         h2nx_settings_start(".");
+        h2nx_net_start(".");            /* System Link */
     }
 #endif
     single_vblank = getenv("RECOMP_HALO2_SINGLE_VBLANK");

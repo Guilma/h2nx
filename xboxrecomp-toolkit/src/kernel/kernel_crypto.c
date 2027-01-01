@@ -387,9 +387,10 @@ BOOLEAN __stdcall xbox_XcVerifyPKCS1Signature(PVOID Hash, PVOID PublicKey, PVOID
  * each console sends g^x mod p and keys the session with (g^y)^x mod p. With
  * this stubbed the two ends never agreed on a key, and a system link join
  * found the host and then reported "This game session is no longer
- * available". Square-and-multiply with a shift-and-add modular multiply:
- * slow next to Montgomery, but a 768-bit exchange is a few milliseconds and
- * happens once per connection. */
+ * available". Square-and-multiply; h2nx: with Montgomery's multiply when the
+ * modulus is odd, as every prime is. The shift-and-add one below took 54 ms
+ * for 768 bits on a 2015 desktop processor, on the game's thread, each time
+ * a player joins: a stutter there, and several times that on the Switch. */
 #define MODEXP_MAX 64           /* DWORDs: 2048-bit */
 
 static int bn_cmp(const uint32_t *a, const uint32_t *b, ULONG n)
@@ -455,6 +456,39 @@ static void bn_mulmod(uint32_t *out, const uint32_t *a, const uint32_t *b, const
     memcpy(out, r, n * 4u);
 }
 
+/* out = a * b / 2^(32n) mod m, m odd, a and b < m; k = -1/m mod 2^32 (Montgomery, a word at a time) */
+static void bn_montmul(uint32_t *out, const uint32_t *a, const uint32_t *b, const uint32_t *m, uint32_t k, ULONG n)
+{
+    uint32_t t[MODEXP_MAX + 2];
+    ULONG i, j;
+    memset(t, 0, (n + 2) * 4u);
+    for (i = 0; i < n; i++) {
+        uint64_t c = 0;
+        uint32_t q;
+        for (j = 0; j < n; j++) {
+            c += (uint64_t)a[i] * b[j] + t[j];
+            t[j] = (uint32_t)c;
+            c >>= 32;
+        }
+        c += t[n];
+        t[n] = (uint32_t)c;
+        t[n + 1] = (uint32_t)(c >> 32);
+        q = t[0] * k;
+        c = ((uint64_t)q * m[0] + t[0]) >> 32;
+        for (j = 1; j < n; j++) {
+            c += (uint64_t)q * m[j] + t[j];
+            t[j - 1] = (uint32_t)c;
+            c >>= 32;
+        }
+        c += t[n];
+        t[n - 1] = (uint32_t)c;
+        t[n] = t[n + 1] + (uint32_t)(c >> 32);
+    }
+    if (t[n] || bn_cmp(t, m, n) >= 0)
+        bn_sub(t, m, n);
+    memcpy(out, t, n * 4u);
+}
+
 ULONG __stdcall xbox_XcModExp(PULONG Result, PULONG Base, PULONG Exponent, PULONG Modulus, ULONG ModulusLength)
 {
     XC_TRACE("ModExp %lu dwords", (unsigned long)ModulusLength);
@@ -484,6 +518,24 @@ ULONG __stdcall xbox_XcModExp(PULONG Result, PULONG Base, PULONG Exponent, PULON
     }
     memset(r, 0, n * 4u);
     bn_add_mod(r, one, m, n);                                   /* r = 1 mod m */
+    if (m[0] & 1u) {
+        uint32_t k = m[0];                                      /* 1/m[0] mod 2^32: 3 bits right, twice as many a step */
+        int i;
+        for (i = 0; i < 4; i++) k *= 2u - m[0] * k;
+        k = 0u - k;
+        for (i = (int)(n * 32u); i > 0; i--) {                  /* both times 2^(32n), Montgomery's form */
+            bn_dbl_mod(r, m, n);
+            bn_dbl_mod(b, m, n);
+        }
+        for (bit = (int)(n * 32u) - 1; bit >= 0; bit--) {
+            bn_montmul(r, r, r, m, k, n);
+            if ((Exponent[bit >> 5] >> (bit & 31)) & 1u)
+                bn_montmul(r, r, b, m, k, n);
+        }
+        bn_montmul(r, r, one, m, k, n);                         /* and back */
+        memcpy(Result, r, n * 4u);
+        return 1;
+    }
     for (bit = (int)(n * 32u) - 1; bit >= 0; bit--) {
         bn_mulmod(r, r, r, m, n);
         if ((Exponent[bit >> 5] >> (bit & 31)) & 1u)
@@ -500,7 +552,8 @@ ULONG __stdcall xbox_XcModExp(PULONG Result, PULONG Base, PULONG Exponent, PULON
  * triple DES in CBC mode through these. The key table is the title's opaque
  * buffer (XC_SERVICE_DES_TABLESIZE 0x80, DES3 0x180); here it holds a tag,
  * the cipher and the raw key, and the work is done by BCrypt in ECB mode
- * with the chaining done here. Key handles are cached by key.
+ * with the chaining done here (key handles cached by key), or by the
+ * software cipher below where there is no BCrypt or it has no ECB mode.
  * Operation: 1 encrypts, 0 decrypts. Cipher: 0 DES, 1 triple DES.
  * ============================================================================ */
 
@@ -532,18 +585,144 @@ VOID __stdcall xbox_XcKeyTable(ULONG CipherSelect, PVOID KeyTable, const UCHAR* 
     memcpy(t->key, Key, CipherSelect ? 24u : 8u);
 }
 
+/* Software DES / triple DES (FIPS 46-3): the POSIX builds' only one, and the Windows builds' where BCrypt has no ECB
+ * mode for DES. XNet's System Link traffic is DES/3DES-CBC under the title's LAN key, and a pass-through here left the
+ * Linux dedicated server unable to read or answer any search (2026-12-08). Wine's BCrypt (Proton) ignores
+ * ChainingModeECB for DES, and its CBC then divided by zero in libnettle at the first System Link packet, which closed
+ * the game (2026-12-28). Triple DES is EDE with keys K1, K2, K3 (24 bytes), as BCrypt's 3DES. */
+#if defined(_MSC_VER)
+#define DES_TLS __declspec(thread)
+#else
+#define DES_TLS __thread
+#endif
+static const uint8_t des_p[32] = { 16,7,20,21,29,12,28,17,1,15,23,26,5,18,31,10,2,8,24,14,32,27,3,9,19,13,30,6,22,11,4,25 };
+static const uint8_t des_pc1[56] = { 57,49,41,33,25,17,9,1,58,50,42,34,26,18,10,2,59,51,43,35,27,19,11,3,60,52,44,36,
+                                     63,55,47,39,31,23,15,7,62,54,46,38,30,22,14,6,61,53,45,37,29,21,13,5,28,20,12,4 };
+static const uint8_t des_pc2[48] = { 14,17,11,24,1,5,3,28,15,6,21,10,23,19,12,4,26,8,16,7,27,20,13,2,
+                                     41,52,31,37,47,55,30,40,51,45,33,48,44,49,39,56,34,53,46,42,50,36,29,32 };
+static const uint8_t des_rot[16] = { 1,1,2,2,2,2,2,2,1,2,2,2,2,2,2,1 };
+static const uint8_t des_s[8][64] = {
+ {14,4,13,1,2,15,11,8,3,10,6,12,5,9,0,7,0,15,7,4,14,2,13,1,10,6,12,11,9,5,3,8,4,1,14,8,13,6,2,11,15,12,9,7,3,10,5,0,15,12,8,2,4,9,1,7,5,11,3,14,10,0,6,13},
+ {15,1,8,14,6,11,3,4,9,7,2,13,12,0,5,10,3,13,4,7,15,2,8,14,12,0,1,10,6,9,11,5,0,14,7,11,10,4,13,1,5,8,12,6,9,3,2,15,13,8,10,1,3,15,4,2,11,6,7,12,0,5,14,9},
+ {10,0,9,14,6,3,15,5,1,13,12,7,11,4,2,8,13,7,0,9,3,4,6,10,2,8,5,14,12,11,15,1,13,6,4,9,8,15,3,0,11,1,2,12,5,10,14,7,1,10,13,0,6,9,8,7,4,15,14,3,11,5,2,12},
+ {7,13,14,3,0,6,9,10,1,2,8,5,11,12,4,15,13,8,11,5,6,15,0,3,4,7,2,12,1,10,14,9,10,6,9,0,12,11,7,13,15,1,3,14,5,2,8,4,3,15,0,6,10,1,13,8,9,4,5,11,12,7,2,14},
+ {2,12,4,1,7,10,11,6,8,5,3,15,13,0,14,9,14,11,2,12,4,7,13,1,5,0,15,10,3,9,8,6,4,2,1,11,10,13,7,8,15,9,12,5,6,3,0,14,11,8,12,7,1,14,2,13,6,15,0,9,10,4,5,3},
+ {12,1,10,15,9,2,6,8,0,13,3,4,14,7,5,11,10,15,4,2,7,12,9,5,6,1,13,14,0,11,3,8,9,14,15,5,2,8,12,3,7,0,4,10,1,13,11,6,4,3,2,12,9,5,15,10,11,14,1,7,6,0,8,13},
+ {4,11,2,14,15,0,8,13,3,12,9,7,5,10,6,1,13,0,11,7,4,9,1,10,14,3,5,12,2,15,8,6,1,4,11,13,12,3,7,14,10,15,6,8,0,5,9,2,6,11,13,8,1,4,10,7,9,5,0,15,14,2,3,12},
+ {13,2,8,4,6,15,11,1,10,9,3,14,5,0,12,7,1,15,13,8,10,3,7,4,12,5,6,11,0,14,9,2,7,11,4,1,9,12,14,2,0,6,10,13,15,3,5,8,2,1,14,7,4,10,8,13,15,12,9,0,3,5,6,11} };
+
+/* bit n (1 = most significant) of a value of `width` bits */
+static uint64_t des_perm(uint64_t in, int in_width, const uint8_t *tab, int n)
+{
+    uint64_t out = 0;
+    for (int i = 0; i < n; i++) out = (out << 1) | ((in >> (in_width - tab[i])) & 1u);
+    return out;
+}
+
+/* h2nx: by tables and whole words, where upstream went bit by bit: every System Link packet goes through here, on the
+ * game's own threads, and the Switch's processor has no time to spare. The same tables give the same cipher
+ * (nx/tests/crypto_test.c checks it against published values). sk: the round keys, 8 pieces of 6 bits each. */
+#define DES_ROTL(x, n) ((uint32_t)(((x) << ((n) & 31)) | ((x) >> ((32 - (n)) & 31))))
+static uint32_t des_sp[8][64];                  /* an S-box and then the P permutation, in one look-up */
+static void des_tables(void)
+{
+    static volatile int ready;                  /* two threads at once write the same values */
+    if (ready) return;
+    for (int j = 0; j < 8; j++)
+        for (unsigned six = 0; six < 64; six++) {
+            unsigned row = ((six & 0x20u) >> 4) | (six & 1u), col = (six >> 1) & 0xFu;
+            des_sp[j][six] = (uint32_t)des_perm((uint64_t)des_s[j][row * 16 + col] << (28 - 4 * j), 32, des_p, 32);
+        }
+#if defined(_MSC_VER)
+    MemoryBarrier();
+#else
+    __atomic_thread_fence(__ATOMIC_RELEASE);
+#endif
+    ready = 1;
+}
+static void des_subkeys(const UCHAR key[8], uint8_t sk[16][8])
+{
+    uint64_t k = 0, cd;
+    uint32_t c, d;
+    for (int i = 0; i < 8; i++) k = (k << 8) | key[i];
+    cd = des_perm(k, 64, des_pc1, 56);
+    c = (uint32_t)(cd >> 28) & 0xFFFFFFFu; d = (uint32_t)cd & 0xFFFFFFFu;
+    for (int r = 0; r < 16; r++) {
+        uint64_t rk;
+        for (int s = 0; s < des_rot[r]; s++) { c = ((c << 1) | (c >> 27)) & 0xFFFFFFFu; d = ((d << 1) | (d >> 27)) & 0xFFFFFFFu; }
+        rk = des_perm(((uint64_t)c << 28) | d, 56, des_pc2, 48);
+        for (int j = 0; j < 8; j++) sk[r][j] = (uint8_t)((rk >> (42 - 6 * j)) & 0x3Fu);
+    }
+}
+#define DES_SWAP(a, b, n, m) do { uint32_t t_ = (((a) >> (n)) ^ (b)) & (m); (b) ^= t_; (a) ^= t_ << (n); } while (0)
+/* one pass of 16 rounds over the two halves, IP and FP left to the caller: between the three passes of triple DES they
+ * undo each other */
+static void des_rounds(uint32_t *lp, uint32_t *rp, const uint8_t sk[16][8], int encrypt)
+{
+    uint32_t l = *lp, r = *rp;
+    for (int i = 0; i < 16; i++) {
+        const uint8_t *k = sk[encrypt ? i : 15 - i];
+        uint32_t t = l;
+        for (int j = 0; j < 8; j++)             /* the E expansion: six bits from bit 4j, one before it */
+            t ^= des_sp[j][(DES_ROTL(r, 4 * j + 31) >> 26) ^ k[j]];
+        l = r; r = t;
+    }
+    *lp = r; *rp = l;                           /* the last round does not swap */
+}
+typedef struct { int cipher; UCHAR key[24]; uint8_t sk[3][16][8]; } DesSched;   /* cipher: +1, 0 unused */
+#define DES_SCHEDS 8                            /* one a player the traffic goes to or comes from */
+static const DesSched *des_sched(const DesTable *t)
+{
+    static DES_TLS DesSched cache[DES_SCHEDS];
+    static DES_TLS unsigned next, last;
+    DesSched *c = &cache[last];
+    unsigned i;
+    if (c->cipher == (int)t->cipher + 1 && !memcmp(c->key, t->key, sizeof c->key)) return c;
+    for (i = 0; i < DES_SCHEDS; i++)
+        if (cache[i].cipher == (int)t->cipher + 1 && !memcmp(cache[i].key, t->key, sizeof t->key)) { last = i; return &cache[i]; }
+    last = next++ % DES_SCHEDS;
+    c = &cache[last];
+    c->cipher = 0;
+    des_tables();
+    for (i = 0; i < (t->cipher ? 3u : 1u); i++) des_subkeys(t->key + 8 * i, c->sk[i]);
+    memcpy(c->key, t->key, sizeof c->key);
+    c->cipher = (int)t->cipher + 1;
+    return c;
+}
+static void des_block_soft(const DesTable *t, UCHAR *out, const UCHAR *in, int encrypt)
+{
+    const DesSched *c;
+    uint32_t l, r;
+    if (!t || t->tag != DES_TAG) { memmove(out, in, 8); return; }
+    c = des_sched(t);
+    l = (uint32_t)in[0] << 24 | (uint32_t)in[1] << 16 | (uint32_t)in[2] << 8 | in[3];
+    r = (uint32_t)in[4] << 24 | (uint32_t)in[5] << 16 | (uint32_t)in[6] << 8 | in[7];
+    DES_SWAP(l, r, 4, 0x0F0F0F0Fu); DES_SWAP(l, r, 16, 0x0000FFFFu);           /* IP */
+    DES_SWAP(r, l, 2, 0x33333333u); DES_SWAP(r, l, 8, 0x00FF00FFu); DES_SWAP(l, r, 1, 0x55555555u);
+    if (!t->cipher) des_rounds(&l, &r, c->sk[0], encrypt);
+    else if (encrypt) { des_rounds(&l, &r, c->sk[0], 1); des_rounds(&l, &r, c->sk[1], 0); des_rounds(&l, &r, c->sk[2], 1); }
+    else { des_rounds(&l, &r, c->sk[2], 0); des_rounds(&l, &r, c->sk[1], 1); des_rounds(&l, &r, c->sk[0], 0); }
+    DES_SWAP(l, r, 1, 0x55555555u); DES_SWAP(r, l, 8, 0x00FF00FFu); DES_SWAP(r, l, 2, 0x33333333u);   /* FP */
+    DES_SWAP(l, r, 16, 0x0000FFFFu); DES_SWAP(l, r, 4, 0x0F0F0F0Fu);
+    out[0] = (UCHAR)(l >> 24); out[1] = (UCHAR)(l >> 16); out[2] = (UCHAR)(l >> 8); out[3] = (UCHAR)l;
+    out[4] = (UCHAR)(r >> 24); out[5] = (UCHAR)(r >> 16); out[6] = (UCHAR)(r >> 8); out[7] = (UCHAR)r;
+}
+
 #if defined(_WIN32)
 typedef struct { uint32_t cipher; UCHAR key[24]; BCRYPT_KEY_HANDLE h; } DesKeyEnt;
 
 static BCRYPT_KEY_HANDLE des_key(const DesTable *t)
 {
     static BCRYPT_ALG_HANDLE alg[2];
+    static volatile LONG no_ecb[2];     /* this BCrypt has no ECB mode for the cipher: des_block_soft does it */
     static DesKeyEnt cache[16];
     static unsigned next;
     static SRWLOCK lock = SRWLOCK_INIT;
     BCRYPT_KEY_HANDLE h = NULL;
     unsigned i;
 
+    if (no_ecb[t->cipher])
+        return NULL;
     AcquireSRWLockExclusive(&lock);
     for (i = 0; i < 16; i++)
         if (cache[i].h && cache[i].cipher == t->cipher && !memcmp(cache[i].key, t->key, sizeof t->key)) {
@@ -553,8 +732,14 @@ static BCRYPT_KEY_HANDLE des_key(const DesTable *t)
     if (!alg[t->cipher]) {
         if (BCryptOpenAlgorithmProvider(&alg[t->cipher], t->cipher ? BCRYPT_3DES_ALGORITHM : BCRYPT_DES_ALGORITHM, NULL, 0) != 0)
             goto out;
-        BCryptSetProperty(alg[t->cipher], BCRYPT_CHAINING_MODE, (PUCHAR)BCRYPT_CHAIN_MODE_ECB,
-                          sizeof(BCRYPT_CHAIN_MODE_ECB), 0);
+        /* Wine's BCrypt refuses ECB for DES and stays in CBC, which with no vector divides by zero (libnettle) */
+        if (BCryptSetProperty(alg[t->cipher], BCRYPT_CHAINING_MODE, (PUCHAR)BCRYPT_CHAIN_MODE_ECB,
+                              sizeof(BCRYPT_CHAIN_MODE_ECB), 0) != 0) {
+            BCryptCloseAlgorithmProvider(alg[t->cipher], 0);
+            alg[t->cipher] = NULL;
+            no_ecb[t->cipher] = 1;
+            goto out;
+        }
     }
     if (BCryptGenerateSymmetricKey(alg[t->cipher], &h, NULL, 0, (PUCHAR)t->key, t->cipher ? 24u : 8u, 0) != 0) {
         h = NULL;
@@ -576,8 +761,8 @@ static void des_block(const DesTable *t, UCHAR *out, const UCHAR *in, int encryp
     BCRYPT_KEY_HANDLE h = (t && t->tag == DES_TAG) ? des_key(t) : NULL;
     UCHAR buf[8];
     ULONG got = 0;
+    if (!h) { des_block_soft(t, out, in, encrypt); return; }    /* a table that is not one is copied there */
     memcpy(buf, in, 8);
-    if (!h) { memcpy(out, buf, 8); return; }
     if (encrypt)
         BCryptEncrypt(h, buf, 8, NULL, NULL, 0, out, 8, &got, 0);
     else
@@ -586,8 +771,7 @@ static void des_block(const DesTable *t, UCHAR *out, const UCHAR *in, int encryp
 #else
 static void des_block(const DesTable *t, UCHAR *out, const UCHAR *in, int encrypt)
 {
-    (void)t; (void)encrypt;
-    memmove(out, in, 8);
+    des_block_soft(t, out, in, encrypt);
 }
 #endif
 

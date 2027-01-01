@@ -43,9 +43,18 @@ set(KERNEL_SOURCES
     recomp_clip.c
     nvnet.c
     nvnet_link.c
+    nvnet_nx.c
     console_id.c
     nvnet_nat.c
 )
+
+# h2nx, desktop tests: the Switch's side of System Link in the PC program, on the PC's sockets
+# (nx/tests/players_meet.py). What libnx says of the console's network comes from a stand-in.
+option(H2NX_SWITCH_LINK "System Link's Switch code in the PC build (tests, with H2NX_PAGEMAP)" OFF)
+if(H2NX_SWITCH_LINK AND NOT NINTENDO_SWITCH)
+    set_source_files_properties(nvnet_link.c nvnet_nat.c PROPERTIES COMPILE_OPTIONS "-U__linux__;-D__SWITCH__")
+    list(APPEND KERNEL_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/../../../nx/tests/nvnet_nx_pc.c)
+endif()
 
 add_library(xbox_kernel STATIC ${KERNEL_SOURCES})
 
@@ -67,8 +76,8 @@ if(WIN32)
     # include path that "platform/xbox_winnt.h" resolves against.
     target_link_libraries(xbox_kernel PUBLIC platform kernel32 bcrypt ws2_32 iphlpapi)
 elseif(NINTENDO_SWITCH)
-    # h2nx: libnx. Nothing here calls OpenSSL (the non-Windows cipher path
-    # is a pass-through), so the console build goes without it.
+    # h2nx: libnx. Nothing here calls OpenSSL (kernel_crypto.c has its own
+    # ciphers), so the console build goes without it.
     target_link_libraries(xbox_kernel PUBLIC platform nx)
 else()
     # Linux: platform layer (POSIX host primitives) + OpenSSL for crypto.

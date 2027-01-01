@@ -181,6 +181,7 @@ add_executable(h2nx
     src/h2nx_clock.c
     src/h2nx_guest.c
     src/h2nx_menu.c
+    src/h2nx_net.c
     src/h2nx_picture.c
     src/h2nx_split.c
     # Upstream's game files that are portable as they are.

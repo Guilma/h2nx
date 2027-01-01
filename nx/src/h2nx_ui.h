@@ -15,6 +15,7 @@
 typedef struct {
     const char *label, *note;   /* note: under it, or NULL */
     const char *value;          /* a choice at the right, or NULL */
+    int opens;                  /* the value is not turned with left and right: A opens something */
 } UiItem;
 
 typedef struct {

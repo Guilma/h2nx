@@ -6,6 +6,9 @@
  * with no menu. What is missing or wrong is said here in words, in French on
  * a French Switch.
  *
+ * Holding - while it starts opens the Multiplayer page: System Link on or off, and the address of a server
+ * (server/h2nx_server.py), typed on the console's own keyboard.
+ *
  * Runs before anything else takes the screen, on the main thread; no thread
  * of ours is up yet, so going back to the Homebrew Menu is safe.
  */
@@ -19,6 +22,7 @@
 #include "h2nx_disc.h"
 #include "h2nx_disc_nx.h"
 #include "h2nx_install.h"
+#include "h2nx_net.h"
 #include "h2nx_start.h"
 #include "h2nx_start_nx.h"
 #include "h2nx_ui.h"
@@ -133,13 +137,13 @@ static int choose(UiPage *p, int *turn)
             return -1;
         if (item >= 0) {
             p->focus = item;
-            down |= p->item[item].value ? RIGHT : YES;
+            down |= p->item[item].value && !p->item[item].opens ? RIGHT : YES;
         }
         if (down & DOWN)
             p->focus = (p->focus + 1) % p->items;
         if (down & UP)
             p->focus = (p->focus + p->items - 1) % p->items;
-        if (p->item[p->focus].value && (down & (LEFT | RIGHT | YES))) {
+        if (p->item[p->focus].value && !p->item[p->focus].opens && (down & (LEFT | RIGHT | YES))) {
             *turn = down & LEFT ? -1 : 1;
             return p->focus;
         }
@@ -327,6 +331,111 @@ static int install(const char *image, const char *game, const char *dir, StartCo
     return 1;
 }
 
+/* ---- Multiplayer ------------------------------------------------------------ */
+
+/* The keyboard's OK is + too, which quits our pages: wait until every button is up, a second at most. */
+static void pad_released(void)
+{
+    int looks, up = 0;
+    for (looks = 0; looks < 60 && up < 6; looks++) {
+        svcSleepThread(16666667);
+        padUpdate(&s_pad);
+        touched();
+        up = padGetButtons(&s_pad) || s_touches ? 0 : up + 1;
+    }
+}
+
+/* The console's keyboard. 1: OK was pressed (text may be empty). */
+static int keyboard(const char *now, char *out, size_t n)
+{
+    SwkbdConfig k;
+    Result rc = swkbdCreate(&k, 0);
+    if (R_SUCCEEDED(rc)) {
+        swkbdConfigMakePresetDefault(&k);
+        swkbdConfigSetHeaderText(&k, T("Server's address", "Adresse du serveur"));
+        swkbdConfigSetGuideText(&k, T("192.168.1.20 or halo.example.net", "192.168.1.20 ou halo.example.net"));
+        swkbdConfigSetInitialText(&k, now);
+        swkbdConfigSetStringLenMax(&k, 100);
+        rc = swkbdShow(&k, out, n);
+        swkbdClose(&k);
+        pad_released();
+    }
+    if (R_FAILED(rc))                   /* closed without OK too */
+        fprintf(stderr, "[START] the keyboard gave no address (0x%X)\n", rc);
+    return R_SUCCEEDED(rc);
+}
+
+/* 1: done here, on to the game or back to the menu; 0: + was pressed. */
+static int multiplayer(const char *dir, int from_menu)
+{
+    char server[160], shown[48], typed[404];
+    const char *said = NULL;
+    int focus = 0, turn, got, on, fixed = h2nx_net_is_fixed();
+    screen_open();
+    for (;;) {
+        UiPage p = { .title = T("Multiplayer", "Multijoueur"), .progress = -1, .focus = focus, .items = 3,
+                     .footer = T("+  Quit          Hold - while h2nx starts to come back here",
+                                 "+  Quitter          Maintenez - au lancement de h2nx pour revenir ici") };
+        int have = h2nx_net_server(dir, server, sizeof server);
+        on = h2nx_net_is_on(dir);
+        snprintf(shown, sizeof shown, strlen(server) > 40 ? "%.37s..." : "%s", server);
+        p.tone = said ? 2 : 0;
+        p.text = said ? said : T("In the game: System Link, then create a game or join one.",
+                                 "Dans le jeu : System Link, puis créez une partie ou rejoignez-en une.");
+        p.item[0] = (UiItem){ T("System Link", "System Link"),
+                              fixed ? T("Set in h2nx env.txt.", "Réglé dans h2nx env.txt.")
+                                    : T("Nintendo can ban a modded Switch that is online.",
+                                        "Nintendo peut bannir une Switch moddée en ligne."),
+                              on ? T("On", "Activé") : T("Off", "Désactivé") };
+        p.item[1] = (UiItem){ T("Server", "Serveur"),
+                              T("To play with other homes. Not needed on your own network.",
+                                "Pour jouer avec d'autres maisons. Inutile sur votre réseau."),
+                              have ? shown : T("None", "Aucun"), 1 };
+        p.item[2] = (UiItem){ from_menu ? T("Back", "Retour") : T("Play", "Jouer"), NULL, NULL };
+        said = NULL;
+        got = choose(&p, &turn);
+        focus = p.focus;
+        if (got < 0)
+            return 0;
+        if (got == 2)
+            return 1;
+        if (got == 0) {
+            if (!fixed && !h2nx_net_turn(dir, !on))
+                said = T("The card can't be written.", "La carte ne s'écrit pas.");
+            continue;
+        }
+        if (!keyboard(server, typed, sizeof typed))
+            continue;
+        switch (h2nx_net_server_set(dir, typed)) {
+        case 0:
+            said = T("This is not an address. Type numbers like 192.168.1.20, or a name like halo.example.net.",
+                     "Ce n'est pas une adresse. Écrivez des nombres comme 192.168.1.20, ou un nom comme halo.example.net.");
+            break;
+        case 1:
+            if (*typed && !fixed)
+                h2nx_net_turn(dir, 1);  /* what an address is for */
+            break;
+        default:
+            said = T("The card can't be written.", "La carte ne s'écrit pas.");
+        }
+    }
+}
+
+/* - held while h2nx starts. The console may take a moment to hand over its controllers: a quarter of a second at most. */
+static int minus_held(void)
+{
+    int looks;
+    for (looks = 0; looks < 15; looks++) {
+        padUpdate(&s_pad);
+        if (padGetButtons(&s_pad) & HidNpadButton_Minus)
+            return 1;
+        if (padIsConnected(&s_pad) && looks >= 3)
+            break;
+        svcSleepThread(16666667);
+    }
+    return 0;
+}
+
 /* ---- the menu ------------------------------------------------------------- */
 
 static const int k_mhz[] = { 0, 1224, 1785 };
@@ -355,7 +464,10 @@ static int menu(const char *dir, const char *game, const char *image, StartConf 
         p.item[n] = (UiItem){ T("Processor speed", "Vitesse du processeur"),
                               T("Can smooth big fights. More heat, less battery.",
                                 "Peut fluidifier les combats. Plus de chaleur, moins de batterie."), cpu };
-        p.items = n + 1;
+        n++;
+        p.item[n++] = (UiItem){ T("Multiplayer", "Multijoueur"),
+                                T("With other Switches and PCs, or a server.", "Avec d'autres Switch et PC, ou un serveur."), NULL };
+        p.items = n;
         p.footer = T("+  Quit", "+  Quitter");
         got = choose(&p, &turn);
         focus = p.focus;
@@ -367,6 +479,13 @@ static int menu(const char *dir, const char *game, const char *image, StartConf 
             speed = (speed + turn + 3) % 3;
             c->cpu_mhz = k_mhz[speed];
             start_conf_save(c, dir);
+            continue;
+        }
+        if (got == 3) {
+            if (!multiplayer(dir, 1)) {
+                screen_close();
+                return 0;
+            }
             continue;
         }
         break;
@@ -413,6 +532,10 @@ int h2nx_start_menu(const char *dir, const char *nro_dir)
                          "game, until the Homebrew Menu appears, and start h2nx from there.",
                          "Depuis l'Album, il a trop peu de mémoire pour le jeu.\n\nMaintenez R en lançant n'importe "
                          "quel jeu, jusqu'à voir le menu Homebrew, puis lancez h2nx depuis ce menu."));
+    if (minus_held() && !multiplayer(dir, 0)) {
+        screen_close();
+        return 0;
+    }
     start_conf_load(&c, dir);
     h2nx_disc_io();
     snprintf(game, sizeof game, "%s/game", dir);

@@ -278,12 +278,13 @@ void ui_draw(const UiPage *p, void *out, size_t stride)
                      it->note, 23, SOFT);
         if (it->value) {
             int vw = (int)width(it->value, NULL, 27);
-            text((float)(right - vw - (on ? 26 : 0)), y + (h - 29) / 2, it->value, NULL, 27, on ? ACCENT : SOFT);
-            if (on) {
+            text((float)(right - vw - (!on ? 0 : it->opens ? 52 : 26)), y + (h - 29) / 2, it->value, NULL, 27, on ? ACCENT : SOFT);
+            if (on && !it->opens) {
                 text((float)(right - vw - 60), y + (h - 29) / 2, "\xE2\x80\xB9", NULL, 30, ACCENT);
                 text((float)(right - 14), y + (h - 29) / 2, "\xE2\x80\xBA", NULL, 30, ACCENT);
             }
-        } else if (on) {                                /* the A button, drawn */
+        }
+        if (on && (!it->value || it->opens)) {          /* the A button, drawn */
             box(right - 36, y + (h - 36) / 2, 36, 36, 18, ACCENT, 255);
             text(right - 18 - width("A", NULL, 27) / 2, y + (h - 29) / 2, "A", NULL, 27, DARK);
         }

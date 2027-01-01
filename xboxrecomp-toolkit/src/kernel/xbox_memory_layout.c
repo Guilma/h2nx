@@ -954,7 +954,7 @@ int xbox_PosixMmioFault(void *ucv, uintptr_t fault)
  * Every guest 8/16/32-bit access to the MCPX span (0xFE800000-0xFEFFFFFF)
  * arrives here from recomp_types.h's checked loads and stores instead, and
  * goes where the fault handlers above would have sent it: the APU's
- * registers to the APU model, the USB controllers to theirs. What no model
+ * registers to the APU model, the USB controllers' and the NIC's to theirs. What no model
  * owns is plain memory, as natively (the AC'97 page included, whose
  * bus-master reset bits are cleared after each write, as the AC'97 trap
  * does).
@@ -980,7 +980,7 @@ uint32_t xbox_mmio_read(uint32_t va, int size)
 
     if (g_apu_state && g_apu_mmio_trapped && va >= MMIO_APU_BASE && va < MMIO_APU_TRAP_END)
         return (uint32_t)mcpx_apu_mmio_read(g_apu_state, va - MMIO_APU_BASE, (unsigned)size);
-    if (xbox_OhciMmioAccess(va, 0, &v, size))
+    if (xbox_OhciMmioAccess(va, 0, &v, size) || xbox_NvnetMmioAccess(va, 0, &v, size))
         return (uint32_t)v;
     p = XBOX_HOST(va);
     return size == 1 ? *(volatile uint8_t *)p
@@ -996,7 +996,7 @@ void xbox_mmio_write(uint32_t va, uint32_t val, int size)
         mcpx_apu_mmio_write(g_apu_state, va - MMIO_APU_BASE, val, (unsigned)size);
         return;
     }
-    if (xbox_OhciMmioAccess(va, 1, &v, size))
+    if (xbox_OhciMmioAccess(va, 1, &v, size) || xbox_NvnetMmioAccess(va, 1, &v, size))
         return;
     p = XBOX_HOST(va);
     if (size == 1)      *(volatile uint8_t *)p = (uint8_t)val;

@@ -51,6 +51,7 @@ static const char *const h_crt_style[] = {
     "The most detailed tube simulation: a strong mask, bloom and curved glass. "
     "Cost: heavy, about 21 ms of each frame. Runs at 30 docked; can dip below 30 handheld." };
 #define CRT_STYLE_DEFAULT_ROW 1     /* Newpixie */
+static const Value v_net[] = { { "Off", "0", "0" }, { "On", "1", "1" } };   /* h2nx_net.c */
 
 #define ROW_CRT 6           /* the CRT effect's row, which CRT style needs */
 #define ROW(name, key, v, help, live) { name, key, v, (int)(sizeof v / sizeof v[0]), help, live, -1, 0, NULL }
@@ -78,6 +79,9 @@ static const Row s_rows[] = {
     ROW("CRT effect", "H2NX_CRT", v_crt,
         "Makes the picture look like an old tube television. Choose the look with CRT style below.", 1),
     ROW_CRT_STYLE,
+    ROW("System Link", "H2NX_NET", v_net,
+        "Play other Switches, PCs and servers: System Link in the main menu. Nintendo can ban a modded "
+        "Switch that is online. Servers: h2nx servers.txt.", 0),
 };
 #define NROWS ((int)(sizeof s_rows / sizeof s_rows[0]))
 

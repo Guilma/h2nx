@@ -25,6 +25,7 @@
 #include <unistd.h>
 
 #include "nx.h"
+#include "h2nx_net.h"
 #include "h2nx_settings.h"
 #include "h2nx_start.h"
 #include "h2nx_start_nx.h"
@@ -275,6 +276,8 @@ void h2nx_switch_init(int argc, char **argv)
     log_start_flusher();
     /* the in-game h2nx Settings page's file, under what h2nx env.txt set */
     h2nx_settings_start(s_dir);
+    /* System Link, if that page turned it on: this console's identity and "h2nx servers.txt" */
+    h2nx_net_start(s_dir);
     /* no dimming or auto-sleep while the game runs (no touch or button
      * press reaches the system while a pad is all that is used) */
     appletSetMediaPlaybackState(true);

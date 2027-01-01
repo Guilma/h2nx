@@ -14,6 +14,8 @@
 void xbox_NvnetInit(void);
 int  xbox_NvnetOwnsAddress(uint32_t xbox_va);
 int  xbox_NvnetHandleMmio(void *ctx, uint32_t xbox_va);
+/* The page map (XBOX_PAGEMAP): one register access by a plain call; 0 if the address is not the NIC's. */
+int  xbox_NvnetMmioAccess(uint32_t xbox_va, int is_write, uint64_t *val, int size);
 void xbox_NvnetReport(void);
 
 /* This console's Ethernet address: RECOMP_XBOX_MAC (aa:bb:cc:dd:ee:ff), else

@@ -44,6 +44,27 @@ int main(int argc, char **argv)
     shot(argv[2], "menu-cpu", &p);
     if (ui_item_at(640, 700) != -1 || ui_item_at(640, 300) != 0)
         return 3;
+    p.items = 4;
+    p.focus = 3;
+    p.item[3] = (UiItem){ "Multijoueur", "Avec d'autres Switch et PC, ou un serveur.", NULL };
+    shot(argv[2], "menu-4", &p);
+    /* docs/images/multiplayer-page.jpg */
+    p = (UiPage){ .title = "Multiplayer", .progress = -1, .items = 3, .focus = 1, .text =
+        "In the game: System Link, then create a game or join one.",
+        .footer = "+  Quit          Hold - while h2nx starts to come back here" };
+    p.item[0] = (UiItem){ "System Link", "Nintendo can ban a modded Switch that is online.", "On" };
+    p.item[1] = (UiItem){ "Server", "To play with other homes. Not needed on your own network.",
+                          "halo.example.net", 1 };
+    p.item[2] = (UiItem){ "Play", NULL, NULL };
+    shot(argv[2], "multiplayer", &p);
+    p = (UiPage){ .title = "Multijoueur", .progress = -1, .items = 3, .focus = 1, .tone = 2,
+        .footer = "+  Quitter          Maintenez - au lancement de h2nx pour revenir ici" };
+    p.item[0] = (UiItem){ "System Link", "Nintendo peut bannir une Switch moddée en ligne.", "Activé" };
+    p.item[1] = (UiItem){ "Serveur", "Pour jouer avec d'autres maisons. Inutile sur votre réseau.", NULL, 1 };
+    p.item[2] = (UiItem){ "Jouer", NULL, NULL };
+    p.item[1].value = "a-very-long-name-for-a-server-at-home...";
+    p.text = "Ce n'est pas une adresse. Écrivez des nombres comme 192.168.1.20, ou un nom comme halo.example.net.";
+    shot(argv[2], "multiplayer-odd", &p);
     p = (UiPage){ .title = "Installation de Halo 2", .text = "Laissez la Switch branchée. Une seule fois.",
                   .progress = .37f, .bar_left = "37 %", .bar_right = "1.7 sur 4.5 Go   encore 3 min environ",
                   .bar_note = "maps/03a_oldmombasa.map",

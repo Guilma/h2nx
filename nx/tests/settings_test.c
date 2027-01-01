@@ -25,7 +25,7 @@ static const char *val(const char *key) { return h2nx_settings_value_text(row_of
 
 static const char *KEYS[] = { "H2NX_HANDHELD_60", "H2NX_HANDHELD_NARROW", "H2NX_DOCK_60", "H2NX_DOCK_RES",
                               "RECOMP_XC_LANGUAGE", "H2NX_SWITCH_BUTTONS", "H2NX_CRT", "H2NX_CRT_STYLE",
-                              "H2NX_SPLIT", "H2NX_TUBE", NULL };
+                              "H2NX_SPLIT", "H2NX_TUBE", "H2NX_NET", NULL };
 
 static void clean_env(void)
 {
@@ -46,7 +46,8 @@ static void test_defaults(void)
     clean_env();
     h2nx_settings_reset();
     CHECK(h2nx_settings_load("/nonexistent/h2nx settings.txt") != 0);
-    CHECK(h2nx_settings_count() == 8);
+    CHECK(h2nx_settings_count() == 9);
+    CHECK(!strcmp(val("H2NX_NET"), "Off"));             /* nothing on the network until the player asks */
     CHECK(!strcmp(val("H2NX_HANDHELD_60"), "30"));
     CHECK(!strcmp(val("H2NX_HANDHELD_NARROW"), "Sharp"));
     CHECK(!strcmp(val("H2NX_DOCK_60"), "60"));
@@ -231,8 +232,9 @@ static void test_help(const char *path)
         const char *h = h2nx_settings_help(i);
         CHECK(h && strlen(h) > 40);
         CHECK(strlen(h) < 0x100);
-        /* when a change is used: at once, except the language (the game loads its text at start) */
-        if (i == row_of("RECOMP_XC_LANGUAGE"))
+        /* when a change is used: at once, except the language (the game loads its text at start)
+         * and the network (opened at start) */
+        if (i == row_of("RECOMP_XC_LANGUAGE") || i == row_of("H2NX_NET"))
             CHECK(strstr(h, "next time") != NULL);
         else if (i == row_of("H2NX_CRT_STYLE"))                 /* the effect is off: nothing to apply */
             CHECK(strstr(h, "Turn CRT effect on") != NULL);
@@ -257,7 +259,8 @@ static void test_help(const char *path)
         static const char *fix[][2] = { { "H2NX_HANDHELD_60", "1" }, { "H2NX_HANDHELD_NARROW", "1" },
                                         { "H2NX_DOCK_60", "0" }, { "H2NX_DOCK_RES", "900" },
                                         { "RECOMP_XC_LANGUAGE", "2" }, { "H2NX_SWITCH_BUTTONS", "1" },
-                                        { "H2NX_CRT", "1" }, { "H2NX_CRT_STYLE", "geom" } };
+                                        { "H2NX_CRT", "1" }, { "H2NX_CRT_STYLE", "geom" },
+                                        { "H2NX_NET", "1" } };
         unsigned k;
         CHECK(sizeof fix / sizeof fix[0] == (unsigned)h2nx_settings_count());
         for (k = 0; k < sizeof fix / sizeof fix[0]; k++) {

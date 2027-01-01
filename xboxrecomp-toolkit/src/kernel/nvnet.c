@@ -31,7 +31,24 @@
 
 extern ptrdiff_t xbox_GetMemoryOffset(void);
 
-#if defined(_WIN32)
+/* Windows (a VEH decodes the trapped access) and Linux x86-64 (the title's SIGSEGV handler, through
+ * xbox_PosixMmioFault): the Linux dedicated server, 2026-12-08. Other hosts get the stubs at the end. */
+/* h2nx: and any host with the page map (the Switch, and the desktop's test of its memory model): nothing faults there, the
+ * registers arrive through xbox_mmio_read/write -> xbox_NvnetMmioAccess (xbox_memory_layout.c), as the USB controllers'. */
+#if defined(_WIN32) || defined(XBOX_PAGEMAP) || (defined(__x86_64__) && defined(__linux__)) || (defined(__aarch64__) && defined(__linux__))
+#if !defined(_WIN32)
+#  define NVNET_POSIX 1
+#  if defined(XBOX_PAGEMAP)     /* no instruction to decode */
+#  elif defined(__aarch64__)      /* Android/Linux arm64 (the android branch's test server): the A64 decoder, as OHCI's */
+#    include "../platform/mmio_decode_a64.h"
+#  else
+#    include "../platform/mmio_decode_x86_64.h"
+#  endif
+#  include <unistd.h>
+#  define NVNET_TLS __thread
+#else
+#  define NVNET_TLS __declspec(thread)
+#endif
 
 typedef void (*recomp_func_t)(void);
 extern recomp_func_t recomp_lookup(uint32_t xbox_va);
@@ -39,9 +56,9 @@ extern int  xbox_worker_stack_alloc(void);
 extern void xbox_worker_stack_free(int slot);
 extern uint32_t xbox_GetConnectedInterrupt(uint32_t vector);
 #ifndef XBOX_GUEST_REGS_IN_CPU   /* else CPU registers and a block: xbox_guest_regs.h */
-extern __declspec(thread) uint32_t g_eax, g_ecx, g_edx, g_esp;
-extern __declspec(thread) uint32_t g_ebx, g_esi, g_edi;
-extern __declspec(thread) uint32_t g_fs_base;
+extern NVNET_TLS uint32_t g_eax, g_ecx, g_edx, g_esp;
+extern NVNET_TLS uint32_t g_ebx, g_esi, g_edi;
+extern NVNET_TLS uint32_t g_fs_base;
 #endif
 extern uint32_t xbox_AllocThreadTib(void);
 
@@ -228,7 +245,7 @@ static uint8_t *guest(uint32_t phys, uint32_t bytes)
 }
 
 /* ---- identity ------------------------------------------------------------ */
-void xbox_ConsoleMac(uint8_t mac[6])
+static void console_mac_base(uint8_t mac[6])
 {
     const char *e = getenv("RECOMP_XBOX_MAC");
     unsigned v[6];
@@ -241,15 +258,70 @@ void xbox_ConsoleMac(uint8_t mac[6])
         memcpy(mac, xbox_ConsoleEeprom() + 0x40, 6);
         return;
     }
+#ifdef NVNET_POSIX
+    {   /* RECOMP_MAC_FILE (the Linux game sets it to <install>/data/net_mac.txt): a MAC made once for this install
+         * and kept there. Every Steam Deck is named "steamdeck" out of the box, so the host-name MAC below would be
+         * the same on two Decks and a server drops the second one's frames as the first one's (as on Android, all
+         * "localhost": 94ebed1). 00:50:F2 + three random bytes. */
+        const char *path = getenv("RECOMP_MAC_FILE");
+        if (path && *path) {
+            char line[64] = "";
+            FILE *f = fopen(path, "r");
+            if (f) {
+                if (!fgets(line, sizeof line, f)) line[0] = 0;
+                fclose(f);
+            }
+            if (sscanf(line, "%x:%x:%x:%x:%x:%x", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5]) != 6) {
+                unsigned char r[3] = { 0, 0, 0 };
+                FILE *u = fopen("/dev/urandom", "rb");
+                if (!u || fread(r, 1, 3, u) != 3) { r[0] ^= (unsigned char)getpid(); r[1] ^= (unsigned char)(getpid() >> 8); }
+                if (u) fclose(u);
+                v[0] = 0x00; v[1] = 0x50; v[2] = 0xF2; v[3] = r[0]; v[4] = r[1]; v[5] = r[2];
+                if ((f = fopen(path, "w")) != NULL) {
+                    fprintf(f, "%02X:%02X:%02X:%02X:%02X:%02X\n", v[0], v[1], v[2], v[3], v[4], v[5]);
+                    fclose(f);
+                }
+                fprintf(stderr, "  [NVNET] System Link MAC made for this install (%s)\n", path);
+            }
+            {
+                int i;
+                for (i = 0; i < 6; i++) mac[i] = (uint8_t)v[i];
+            }
+            return;
+        }
+    }
+#endif
     {
         char name[256];
         DWORD n = sizeof name;
         uint32_t h = 2166136261u;
         DWORD i;
+#ifdef NVNET_POSIX
+        if (gethostname(name, sizeof name) != 0) strcpy(name, "xbox");
+        name[sizeof name - 1] = 0;
+        n = (DWORD)strlen(name);
+#else
         if (!GetComputerNameA(name, &n)) { strcpy(name, "xbox"); n = 4; }
+#endif
         for (i = 0; i < n; i++) h = (h ^ (uint8_t)name[i]) * 16777619u;
         mac[0] = 0x00; mac[1] = 0x50; mac[2] = 0xF2;
         mac[3] = (uint8_t)(h >> 16); mac[4] = (uint8_t)(h >> 8); mac[5] = (uint8_t)h;
+    }
+}
+
+/* A second copy on this PC (a server and a game, two games: nvlink_instance() > 0, its port 30740 was taken)
+ * gets its own MAC: the same PC name, EEPROM or MAC file would give both the same one, and each would drop the
+ * other's frames as its own coming back. RECOMP_XBOX_MAC is taken as given. */
+void xbox_ConsoleMac(uint8_t mac[6])
+{
+    int k;
+    console_mac_base(mac);
+    if (getenv("RECOMP_XBOX_MAC")) return;
+    k = nvlink_instance();
+    if (k > 0) {
+        mac[3] ^= 0xA5;
+        mac[4] ^= (uint8_t)(k * 0x3B);
+        mac[5] ^= (uint8_t)k;
     }
 }
 
@@ -518,6 +590,9 @@ static void rx_deliver(void)
         if (fr->len <= cap && (dst = guest(buf, (uint32_t)fr->len)) != NULL) {
             memcpy(dst, fr->data, (size_t)fr->len);
             *(uint16_t *)(d + 4) = (uint16_t)fr->len;
+#if defined(__aarch64__)
+            __atomic_thread_fence(__ATOMIC_RELEASE);    /* h2nx: the frame and its length before "valid" (no TSO here) */
+#endif
             *(uint16_t *)(d + 6) = RX_BIT4 | RX_DESCVALID;
             s_rx_frames++;
             if (s_rx_frames <= 12) {
@@ -674,6 +749,25 @@ int xbox_NvnetHandleMmio(void *ctx, uint32_t va)
     int ok;
     if (!xbox_NvnetOwnsAddress(va))
         return 0;
+#if defined(XBOX_PAGEMAP)
+    (void)ctx; (void)ok;
+    return 0;                                   /* nothing faults: xbox_NvnetMmioAccess */
+#elif defined(NVNET_POSIX)
+    /* from a signal handler (xbox_PosixMmioFault), as OHCI's: stdio deliberately, see apu_mmio_hook.c */
+#  if defined(__aarch64__)
+    ok = mmio_emulate_a64((ucontext_t *)ctx, va - NIC_BASE, NULL, nic_read, nic_write);
+    if (!ok && s_undecoded++ < 20) {
+        const uint8_t *ip = (const uint8_t *)(uintptr_t)A64_CTX_PC((ucontext_t *)ctx);
+#  else
+    ok = mmio_emulate_x86_64((ucontext_t *)ctx, va - NIC_BASE, NULL, nic_read, nic_write);
+    if (!ok && s_undecoded++ < 20) {
+        const uint8_t *ip = (const uint8_t *)(uintptr_t)((ucontext_t *)ctx)->uc_mcontext.gregs[REG_RIP];
+#  endif
+        fprintf(stderr, "  [NVNET] undecoded access at +0x%03X: %02X %02X %02X %02X %02X %02X\n",
+                va - NIC_BASE, ip[0], ip[1], ip[2], ip[3], ip[4], ip[5]);
+    }
+    return ok;
+#else
     ok = mmio_emulate((PCONTEXT)ctx, va - NIC_BASE, NULL, nic_read, nic_write);
     if (!ok && s_undecoded++ < 20) {
         const uint8_t *ip = (const uint8_t *)((PCONTEXT)ctx)->Rip;
@@ -681,6 +775,18 @@ int xbox_NvnetHandleMmio(void *ctx, uint32_t va)
                 va - NIC_BASE, ip[0], ip[1], ip[2], ip[3], ip[4], ip[5]);
     }
     return ok;
+#endif
+}
+
+/* h2nx: one register access without a fault, for the page map's xbox_mmio_read/write (as xbox_OhciMmioAccess).
+ * 0: not the NIC's, or the NIC is off. */
+int xbox_NvnetMmioAccess(uint32_t va, int is_write, uint64_t *val, int size)
+{
+    if (!xbox_NvnetOwnsAddress(va))
+        return 0;
+    if (is_write) nic_write(NULL, va - NIC_BASE, *val, size);
+    else          *val = nic_read(NULL, va - NIC_BASE, size);
+    return 1;
 }
 
 /* ---- interrupts -------------------------------------------------------- */
@@ -695,7 +801,6 @@ static uint32_t nic_kint(void)
 static int isr_call(void)
 {
     uint32_t kint = nic_kint();
-    uint8_t *mem = (uint8_t *)xbox_GetMemoryOffset();
     uint32_t routine, context;
     recomp_func_t fn;
     if (!kint)
@@ -704,9 +809,9 @@ static int isr_call(void)
     context = *(uint32_t *)(XBOX_HOST(kint) + 4);
     if (!routine || !(fn = recomp_lookup(routine)))
         return -1;
-    g_esp -= 4; *(uint32_t *)(XBOX_HOST(g_esp)) = context;
-    g_esp -= 4; *(uint32_t *)(XBOX_HOST(g_esp)) = kint;
-    g_esp -= 4; *(uint32_t *)(XBOX_HOST(g_esp)) = 0xDEADBEEFu;
+    g_esp -= 4; *(uint32_t *)XBOX_HOST(g_esp) = context;
+    g_esp -= 4; *(uint32_t *)XBOX_HOST(g_esp) = kint;
+    g_esp -= 4; *(uint32_t *)XBOX_HOST(g_esp) = 0xDEADBEEFu;
     { int irql = xbox_IrqlEnterInterrupt(16); fn(); xbox_IrqlLeaveInterrupt(irql); }
     s_irqs++;
     return (int)(g_eax & 1u);
@@ -762,8 +867,18 @@ static DWORD WINAPI nic_thread(LPVOID unused)
         return 0;
     }
     g_fs_base = tib;
+#if defined(__SWITCH__)
+    xbox_nx_thread_name("NET");                 /* H2NX_CPU_STATS */
+#endif
     for (;;) {
-        int n = nvlink_recv(f, sizeof f, 1);
+        /* A millisecond while anything moves; once the network has been quiet for 2 seconds, 5: outside System Link
+         * a thousand wake-ups a second only kept a phone's processor from resting (2026-12-26). */
+        static unsigned seen;
+        static DWORD quiet_since;
+        unsigned moved = s_tx_frames + s_rx_frames + s_irqs;     /* not what others say on the LAN */
+        int n;
+        if (moved != seen || s_rxq_n > 0) { seen = moved; quiet_since = GetTickCount(); }
+        n = nvlink_recv(f, sizeof f, GetTickCount() - quiet_since > 2000 ? 5 : 1);
         uint32_t pending;
         DWORD now = GetTickCount();
         EnterCriticalSection(&s_lock);
@@ -815,21 +930,16 @@ void xbox_NvnetInit(void)
     { const char *d = getenv("RECOMP_NET_DHCP"); s_dhcp_local = !(d && d[0] == '0'); }
     xbox_ConsoleMac(s_mac);
     nic_reset();
+#if !defined(XBOX_PAGEMAP)                       /* there the registers need no trap (xbox_NvnetMmioAccess) */
     {
         ptrdiff_t off = xbox_GetMemoryOffset();
         DWORD old;
-#if defined(XBOX_PAGEMAP)
-        /* h2nx: no faults to trap the registers with, and the explicit
-         * MMIO path (xbox_mmio_read/write) does not route to the NIC */
-        (void)off; (void)old;
-        fprintf(stderr, "  [NVNET] not with the page map; NIC off\n");
-        return;
-#endif
         if (!off || !VirtualProtect((LPVOID)((uintptr_t)off + NIC_BASE), NIC_PAGE, PAGE_NOACCESS, &old)) {
             fprintf(stderr, "  [NVNET] cannot trap the NIC registers; NIC off\n");
             return;
         }
     }
+#endif
     s_enabled = 1;
     nat_init(nic_inject);
     if (nvlink_open(s_mac) != 0)
@@ -858,6 +968,7 @@ void xbox_NvnetReport(void)
 void xbox_NvnetInit(void) {}
 int  xbox_NvnetOwnsAddress(uint32_t va) { (void)va; return 0; }
 int  xbox_NvnetHandleMmio(void *ctx, uint32_t va) { (void)ctx; (void)va; return 0; }
+int  xbox_NvnetMmioAccess(uint32_t va, int is_write, uint64_t *val, int size) { (void)va; (void)is_write; (void)val; (void)size; return 0; }
 void xbox_NvnetReport(void) {}
 void xbox_ConsoleMac(uint8_t mac[6])
 {
